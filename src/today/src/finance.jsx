@@ -1223,13 +1223,24 @@ export function FinanceReact({ Nav }) {
               ) : null}
               {betMonthItems.length ? betMonthItems.slice().reverse().map((item) => (
                 <Fragment key={item.id}>
-                {[['dep', '▲ واریز', item.deposit], ['wd', '▼ برداشت', item.withdraw]].filter(m => Number(m[2])).map(m => (
-                  <article key={m[0]} className="fn-row fn-bet-move-row">
-                    <div><b>{jalaliShort(item.date)}</b><small>{m[1]} (پول جابه‌جا شد، نه برد/باخت)</small></div>
-                    <span className="amt fn-bet-chip">{usd(m[2])}</span>
-                    <div className="fn-ops"><button type="button" onClick={() => setEditing({ type: 'bet', item })}>ویرایش</button></div>
-                  </article>
-                ))}
+                {[['dep', '▲ واریز', item.deposit], ['wd', '▼ برداشت', item.withdraw]].filter(m => Number(m[2])).map(m => {
+                  const r = makeRateOn(usdHist, usdRate)(item.date, Number(item.usdRate)), v = Number(m[2])
+                  const undo = m[0] === 'wd' ? { withdraw: 0, balance: Number(item.balance) + v } : { deposit: 0, balance: Number(item.balance) - v }
+                  return (
+                    <article key={m[0]} className="fn-row fn-bet-move-row">
+                      <div>
+                        <b>{jalaliShort(item.date)}</b>
+                        <small>{m[1]} (پول جابه‌جا شد، نه برد/باخت)</small>
+                        {r ? <small className="fn-bet-rial">دلار آن روز {fa(Math.round(r))}</small> : null}
+                      </div>
+                      <span className="amt fn-bet-chip">{r ? <>{short(v * r)} <small>({usd(v)})</small></> : usd(v)}</span>
+                      <div className="fn-ops">
+                        <button type="button" onClick={() => setEditing({ type: 'bet', item })}>ویرایش</button>
+                        <button type="button" className="del" onClick={() => { if (window.confirm('این ' + (m[0] === 'wd' ? 'برداشت' : 'واریز') + ' حذف شود؟ (سود/زیان روز عوض نمی‌شود)')) send(`/api/bet/${item.id}`, undo, 'حذف شد.', 'PATCH') }}>حذف</button>
+                      </div>
+                    </article>
+                  )
+                })}
                 <article className="fn-row">
                   <div>
                     <b>{jalaliShort(item.date)}</b>
