@@ -397,3 +397,8 @@
 .fn-search-row { display: flex; gap: 8px; align-items: flex-start; }
 .fn-search-row .fn-search { flex: 1; min-width: 0; }
 .fn-xlsx { white-space: nowrap; margin-bottom: 10px; }
+
+/* bet: deposit / withdrawal are money moved (yellow), not win/loss */
+.fn-bet-move { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.fn-bet-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-weight: 700; color: #f5c542; background: rgba(245, 197, 66, .14); border: 1px solid rgba(245, 197, 66, .45); }
+[data-theme="light"] .fn-bet-chip, .light .fn-bet-chip { color: #8a6500; background: rgba(245, 197, 66, .22); }

@@ -1224,7 +1224,11 @@ export function FinanceReact({ Nav }) {
                 <article key={item.id} className="fn-row">
                   <div>
                     <b>{jalaliShort(item.date)}</b>
-                    <small>داشتم {usd(item.start)} · واریز {usd(item.deposit)} · برداشت {usd(item.withdraw)} · موجودی {usd(item.balance)}{item.note ? ` · ${item.note}` : ''}</small>
+                    <small>داشتم {usd(item.start)} · موجودی {usd(item.balance)}{item.note ? ` · ${item.note}` : ''}</small>
+                    {item.deposit || item.withdraw ? <small className="fn-bet-move">
+                      {item.deposit ? <span className="fn-bet-chip dep">▲ واریز {usd(item.deposit)}</span> : null}
+                      {item.withdraw ? <span className="fn-bet-chip wd">▼ برداشت {usd(item.withdraw)}</span> : null}
+                    </small> : null}
                     {(() => { const r = makeRateOn(usdHist, usdRate)(item.date, Number(item.usdRate)); return r ? <small className="fn-bet-rial">دلار آن روز {fa(Math.round(r))}</small> : null })()}
                   </div>
                   {(() => { const r = makeRateOn(usdHist, usdRate)(item.date, Number(item.usdRate)); return <span className={`amt ${item.result >= 0 ? 'pos' : 'neg'}`}>{r ? <>{short(Math.abs(item.result * r))} <small>({usd(item.result)})</small></> : usd(item.result)}</span> })()}
