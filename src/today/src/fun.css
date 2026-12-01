@@ -133,3 +133,7 @@ i.cost{background:var(--g-muted)}
 .fu-kpi.cash.pos b{color:#f5c451}
 html[data-mode="light"] .fu-mk.wd{color:#b7791f;text-shadow:none}
 html[data-mode="light"] .fu-kpi.cash.pos b,html[data-mode="light"] .fu-lg-wd,html[data-mode="light"] .fu-tip-wd{fill:#b7791f;color:#b7791f}
+
+/* dollar-fluctuation (FX) line: dashed gold, apart from the green/red game profit line */
+i.fx{background:#f5c542}
+.fu-l.fx{stroke:#f5c542;stroke-width:2;stroke-dasharray:6 4;opacity:.95}
