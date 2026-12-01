@@ -13,13 +13,14 @@ const UF = () => (U === 'toman' ? 'تومان' : 'ریال');
 const cv = n => (U === 'toman' ? (Number(n) || 0) / 10 : Number(n) || 0);
 const f1 = v => v.toLocaleString('fa-IR', { maximumFractionDigits: v >= 100 ? 0 : 1 });
 const parts = n => { const a = Math.abs(cv(n)); return a >= 1e9 ? [f1(a / 1e9), 'میلیارد'] : a >= 1e6 ? [f1(a / 1e6), 'میلیون'] : a >= 1e3 ? [f1(a / 1e3), 'هزار'] : [faN(a), '']; };
-const money = n => { const [v, w] = parts(n); return `${Number(n) < 0 ? '−' : ''}${v}${w ? ' ' + w : ''} ${UF()}`; };
+// negative: sign + number in one LTR isolate so the minus always sits to the LEFT of the digits (raw RTL text put it on the right)
+const money = n => { const [v, w] = parts(n); return `${Number(n) < 0 ? `\u2066−${v}\u2069` : v}${w ? ' ' + w : ''} ${UF()}`; };
 // a loss keeps «−» where the number isn't coloured (tooltips); coloured numbers drop it (see `bare`)
 const sign = n => (n < 0 ? '−' : '');
 const bare = n => money(Math.abs(n));
 const usdR = n => `$${faN(Math.round(Math.abs(n)))}`; // whole dollars
-const signed = n => sign(n) + money(Math.abs(n)).replace(/^−/, '');
-const usdTxt = n => `${sign(n)}$${faN(Math.round(Math.abs(n)))}`; // whole dollars
+const signed = n => money(n);
+const usdTxt = n => (n < 0 ? `\u2066−$${faN(Math.round(Math.abs(n)))}\u2069` : `$${faN(Math.round(Math.abs(n)))}`); // whole dollars
 const jKey = iso => { const j = isoToJ(iso); return `${j.jy}-${String(j.jm).padStart(2, '0')}`; };
 const jLbl = iso => { const j = isoToJ(iso); return `${faN(j.jd)} ${MONTHS[j.jm - 1]}`; };
 
@@ -237,7 +238,7 @@ export function FunOverview({ poker = [], bet = [], usdRate = 0, monthTo, mode: 
     <div className="fu-kpis">
       {mode === 'all' ? <>
       <div className={`fu-kpi main ${tone(data.totalR)}`}><small>جمع · {rLabel}</small><b>{bare(data.totalR)}</b><em>{data.countR ? `${faN(data.winsR)} برد · ${faN(data.lossesR)} باخت · وین‌ریت ${faN((data.winsR / data.countR) * 100)}٪` : 'در این بازه چیزی ثبت نشده'}</em></div>
-      <div className={`fu-kpi ${tone(data.totalAll)}`}><small>{past ? `جمع کل تا آخر ${mName}` : 'جمع کل از ابتدا'}</small><b>{bare(data.totalAll)}</b><em>پوکر {signed(data.pokerAll)} · بت {data.hasBet ? `${signed(data.betRialAll)} (${sign(data.betUsdAll)}${usdR(data.betUsdAll)})` : usdTxt(data.betUsdAll)}</em></div>
+      <div className={`fu-kpi ${tone(data.totalAll)}`}><small>{past ? `جمع کل تا آخر ${mName}` : 'جمع کل از ابتدا'}</small><b>{bare(data.totalAll)}</b><em>پوکر {signed(data.pokerAll)} · بت {data.hasBet ? `${signed(data.betRialAll)} (${usdTxt(data.betUsdAll)})` : usdTxt(data.betUsdAll)}</em></div>
       <div className={`fu-kpi ${tone(data.pokerR)}`}><small>پوکر · {rLabel}</small><b>{bare(data.pokerR)}</b><em>{faN(data.pR.length)} جلسه</em></div>
       <div className={`fu-kpi ${tone(data.betUsdR)}`}><small>بت · {rLabel}</small><b>{data.hasBet ? bare(data.betRialR) : usdR(data.betUsdR)}</b><em>{data.hasBet ? `(${usdR(data.betUsdR)})` : 'بدون نرخ دلار'}</em></div>
       </> : mode === 'poker' ? <>
@@ -246,7 +247,7 @@ export function FunOverview({ poker = [], bet = [], usdRate = 0, monthTo, mode: 
       </> : <>
       <div className={`fu-kpi main ${tone(data.betUsdR)}`}><small>بت · {rLabel}</small><b>{data.hasBet ? bare(data.betRialR) : usdR(data.betUsdR)}</b><em>{data.hasBet ? `(${usdR(data.betUsdR)})` : 'بدون نرخ دلار'}</em></div>
       {data.hasFx ? <div className={`fu-kpi ${tone(data.betRialR + data.fxR)}`} title="سود بازی (به نرخ همان روز) + اثر تغییر قیمت دلار روی پول داخل سایت؛ هر روز نوسان = مانده × (نرخ آن روز − نرخ روز قبل)"><small>سود کل با رشد دلار · {rLabel}</small><b>{signed(data.betRialR + data.fxR)}</b><em>بت {signed(data.betRialR)} · رشد دلار {signed(data.fxR)}</em></div> : null}
-      {data.wdUsdR || data.depUsdR ? <div className={`fu-kpi cash ${tone(data.cashUsdR)}`} title="برداشت منهای واریز در این بازه (منفی = بیشتر واریز کرده‌ای)؛ جزو سود و زیان نیست"><small>نقدشده · {rLabel}</small><b>{data.hasBet ? signed(data.cashRialR) : `${data.cashUsdR < 0 ? '−' : ''}${usdR(data.cashUsdR)}`}</b><em>{data.hasBet ? `(${data.cashUsdR < 0 ? '−' : ''}${usdR(data.cashUsdR)}) · ` : ''}برداشت {usdR(data.wdUsdR)} · واریز {usdR(data.depUsdR)}{data.betLeftUsd != null ? ` · مانده در سایت ${usdR(data.betLeftUsd)}` : ''}</em></div> : null}
+      {data.wdUsdR || data.depUsdR ? <div className={`fu-kpi cash ${tone(data.cashUsdR)}`} title="برداشت منهای واریز در این بازه (منفی = بیشتر واریز کرده‌ای)؛ جزو سود و زیان نیست"><small>نقدشده · {rLabel}</small><b>{data.hasBet ? signed(data.cashRialR) : `${usdTxt(data.cashUsdR)}`}</b><em>{data.hasBet ? `(${usdTxt(data.cashUsdR)}) · ` : ''}برداشت {usdR(data.wdUsdR)} · واریز {usdR(data.depUsdR)}{data.betLeftUsd != null ? ` · مانده در سایت ${usdR(data.betLeftUsd)}` : ''}</em></div> : null}
       {range !== 'all' ? <div className={`fu-kpi ${tone(data.betUsdAll)}`}><small>{past ? `بت تا آخر ${mName}` : 'بت از ابتدا'}</small><b>{data.hasBet ? bare(data.betRialAll) : usdR(data.betUsdAll)}</b><em>{data.hasBet ? `(${usdR(data.betUsdAll)}) · ` : ''}{faN(bet.filter(x => x.date <= anchor).length)} روز</em></div> : null}
       </>}
     </div>
