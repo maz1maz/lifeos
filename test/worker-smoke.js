@@ -1391,6 +1391,13 @@ async function main() {
     check('worker: monthly stats (profit / wins / losses / win-rate)', w12m.d.stats.days === 3 && w12m.d.stats.profit === 10 && w12m.d.stats.wins === 2 && w12m.d.stats.losses === 1 && w12m.d.stats.winRate === 67, JSON.stringify(w12m.d.stats));
     const w12bad = await call('/api/bet', { method: 'POST', cookie: c12, body: { date: '2026-09-13' } });
     check('worker: balance is required (400)', w12bad.status === 400);
+    // فقط برداشت (بدون موجودی): موجودی خودکار کم می‌شود و سود همان روز دست نمی‌خورد
+    const w12wd = await put12({ date: '2026-09-12', withdraw: 100 });
+    check('worker: withdraw-only keeps the day result and lowers balance', w12wd.day.result === 15 && w12wd.day.balance === 60 && w12wd.day.withdraw === 100, JSON.stringify(w12wd.day));
+    const w12wd2 = await put12({ date: '2026-09-13', withdraw: 20 });
+    check('worker: withdraw-only on a new day is not a loss', w12wd2.day.result === 0 && w12wd2.day.balance === 40, JSON.stringify(w12wd2.day));
+    await call(`/api/bet/${w12wd2.day.id}`, { method: 'DELETE', cookie: c12 });
+    await put12({ date: '2026-09-12', deposit: 50, balance: 160, withdraw: 0 });
     const w12rows = ((await call('/api/transactions?from=2026-01-01&to=2026-12-31', { cookie: c12 })).d.items) || [];
     check('worker: the bet ledger never creates a transaction', w12rows.length === 0, JSON.stringify(w12rows.length));
     const w12del = await call(`/api/bet/${w12c.day.id}`, { method: 'DELETE', cookie: c12 });

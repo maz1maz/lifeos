@@ -696,7 +696,8 @@ export function FinanceReact({ Nav }) {
   const submitBet = (e) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    const body = { date: f.get('date'), deposit: Number(f.get('deposit') || 0), withdraw: Number(f.get('withdraw') || 0), balance: Number(f.get('balance')), note: f.get('note') }
+    const body = { date: f.get('date'), deposit: Number(f.get('deposit') || 0), withdraw: Number(f.get('withdraw') || 0), note: f.get('note') }
+    if (f.get('balance') !== '') body.balance = Number(f.get('balance'))
     const start = f.get('start')
     if (start !== '') body.start = Number(start)
     if (rates.price_dollar_rl) body.usdRate = rates.price_dollar_rl
@@ -1192,7 +1193,7 @@ export function FinanceReact({ Nav }) {
                 <JalaliDateInput name="date" defaultValue={isoToday()} />
                 <div>
                   <input name="start" inputMode="decimal" defaultValue={bet.suggestedStart || 0} placeholder="مبلغی که داشتم ($)" />
-                  <input name="balance" required inputMode="decimal" placeholder="موجودی پایان روز ($)" />
+                  <input name="balance" inputMode="decimal" placeholder="موجودی پایان روز ($) — خالی = خودکار" />
                 </div>
                 <div>
                   <input name="deposit" inputMode="decimal" placeholder="واریز ($)" />
