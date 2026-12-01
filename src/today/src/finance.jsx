@@ -1209,6 +1209,7 @@ export function FinanceReact({ Nav }) {
                 <div className="fn-soft fn-cat"><b>روزها</b><small>{fa(bet.stats?.days || 0)} ({fa(bet.stats?.wins || 0)} برد · {fa(bet.stats?.losses || 0)} باخت)</small></div>
                 <div className="fn-soft fn-cat"><b>وین‌ریت</b><small>{fa(bet.stats?.winRate || 0)}٪</small></div>
                 <div className="fn-soft fn-cat"><b>بهترین/بدترین روز</b><small>{bet.stats?.best ? signedUsd(bet.stats.best.result) : '—'} · {bet.stats?.worst ? signedUsd(bet.stats.worst.result) : '—'}</small></div>
+                <div className="fn-soft fn-cat"><b>نقدشده (ماه)</b><small className="fn-bet-chip">▼ {usd(bet.stats?.withdrawals || 0)} · ▲ {usd(bet.stats?.deposits || 0)}</small></div>
               </div>
               {betMonthItems.length ? (
                 <div className="fn-bet-mini">
