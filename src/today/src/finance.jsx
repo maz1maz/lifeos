@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import './finance.css'
 import { jalaliShort, jalaliDay } from './jalali'
@@ -1221,14 +1221,18 @@ export function FinanceReact({ Nav }) {
                 </div>
               ) : null}
               {betMonthItems.length ? betMonthItems.slice().reverse().map((item) => (
-                <article key={item.id} className="fn-row">
+                <Fragment key={item.id}>
+                {[['dep', '▲ واریز', item.deposit], ['wd', '▼ برداشت', item.withdraw]].filter(m => Number(m[2])).map(m => (
+                  <article key={m[0]} className="fn-row fn-bet-move-row">
+                    <div><b>{jalaliShort(item.date)}</b><small>{m[1]} (پول جابه‌جا شد، نه برد/باخت)</small></div>
+                    <span className="amt fn-bet-chip">{usd(m[2])}</span>
+                    <div className="fn-ops"><button type="button" onClick={() => setEditing({ type: 'bet', item })}>ویرایش</button></div>
+                  </article>
+                ))}
+                <article className="fn-row">
                   <div>
                     <b>{jalaliShort(item.date)}</b>
                     <small>داشتم {usd(item.start)} · موجودی {usd(item.balance)}{item.note ? ` · ${item.note}` : ''}</small>
-                    {item.deposit || item.withdraw ? <small className="fn-bet-move">
-                      {item.deposit ? <span className="fn-bet-chip dep">▲ واریز {usd(item.deposit)}</span> : null}
-                      {item.withdraw ? <span className="fn-bet-chip wd">▼ برداشت {usd(item.withdraw)}</span> : null}
-                    </small> : null}
                     {(() => { const r = makeRateOn(usdHist, usdRate)(item.date, Number(item.usdRate)); return r ? <small className="fn-bet-rial">دلار آن روز {fa(Math.round(r))}</small> : null })()}
                   </div>
                   {(() => { const r = makeRateOn(usdHist, usdRate)(item.date, Number(item.usdRate)); return <span className={`amt ${item.result >= 0 ? 'pos' : 'neg'}`}>{r ? <>{short(Math.abs(item.result * r))} <small>({usd(item.result)})</small></> : usd(item.result)}</span> })()}
@@ -1237,6 +1241,7 @@ export function FinanceReact({ Nav }) {
                     <button type="button" className="del" onClick={() => { if (window.confirm('این روز حذف شود؟')) send(`/api/bet/${item.id}`, {}, 'حذف شد.', 'DELETE') }}>حذف</button>
                   </div>
                 </article>
+                </Fragment>
               )) : <p className="fn-empty">روزی برای این ماه ثبت نشده.</p>}
             </section>
           </div>
