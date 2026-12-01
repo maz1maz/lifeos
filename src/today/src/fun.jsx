@@ -191,6 +191,13 @@ export function FunOverview({ poker = [], bet = [], usdRate = 0, monthTo, mode: 
     // «نقدشده» = withdrawals − deposits in the range: real money that came back from the bet site (not part of P/L)
     const cashUsdR = bR.reduce((s, b) => s + (Number(b.withdraw) || 0) - (Number(b.deposit) || 0), 0), cashRialR = bR.reduce((s, b) => s + ((Number(b.withdraw) || 0) - (Number(b.deposit) || 0)) * rateOn(b.date, Number(b.usdRate)), 0);
     const betLast = bet.reduce((a, b) => (!a || String(b.date) >= String(a.date) ? b : a), null), betLeftUsd = betLast ? Number(betLast.balance) || 0 : null;
+    // «سود نوسان دلار»: ارزش ریالی کل (مانده × نرخ امروز + برداشت‌ها − واریزها − مبلغ اولیه، هرکدام با نرخ روز خودش) منهای سود بازی؛ یعنی فقط اثر تغییر قیمت دلار
+    let betFxRial = null;
+    if (hasBet && rate > 0 && bet.length) {
+      const bs = bet.slice().sort((x, y) => String(x.date).localeCompare(String(y.date))), rt = b => rateOn(b.date, Number(b.usdRate));
+      const total = (Number(betLast.balance) || 0) * rate + bs.reduce((t, b) => t + ((Number(b.withdraw) || 0) - (Number(b.deposit) || 0)) * rt(b), 0) - (Number(bs[0].start) || 0) * rt(bs[0]);
+      betFxRial = total - betRial(bet);
+    }
     const wdUsdR = bR.reduce((s, b) => s + (Number(b.withdraw) || 0), 0), depUsdR = bR.reduce((s, b) => s + (Number(b.deposit) || 0), 0);
     // win/loss streaks over every session up to the picked month's end; separately for poker, bet and both
     const pSeq = pokerUp.map(p => ({ d: p.date, c: p.createdAt || 0, v: p.cashOut - p.buyIn })), bSeq = betUp.map(b => ({ d: b.date, c: 0, v: Number(b.result) || 0 }));
@@ -206,7 +213,7 @@ export function FunOverview({ poker = [], bet = [], usdRate = 0, monthTo, mode: 
       inR.forEach(d => { const i = ix[jKey(d)], x = byDate[d]; if (i != null) { const r = list[i]; r.net += net(d); r.poker += x.poker; r.bet += hasBet ? x.bet : 0; r.betUsd += x.betUsd; r.sessions += x.n || 0; } });
       bars = list.slice(-24);
     }
-    return { stByMode, days, hasBet, rate, from, pokerAll, betUsdAll, pokerR, betUsdR, totalAll: pokerAll + (hasBet ? betRial(betUp) : 0), totalR: pokerR + (hasBet ? betRial(bR) : 0), betRialAll: betRial(betUp), betRialR: betRial(bR), histOk: hist.length > 0, winsR: rUnits.filter(v => v > 0).length, lossesR: rUnits.filter(v => v < 0).length, countR: rUnits.length, count: poker.length + bet.length, bars, st, pR, cashUsdR, cashRialR, wdUsdR, depUsdR, betLeftUsd };
+    return { stByMode, days, hasBet, rate, from, pokerAll, betUsdAll, pokerR, betUsdR, totalAll: pokerAll + (hasBet ? betRial(betUp) : 0), totalR: pokerR + (hasBet ? betRial(bR) : 0), betRialAll: betRial(betUp), betRialR: betRial(bR), histOk: hist.length > 0, winsR: rUnits.filter(v => v > 0).length, lossesR: rUnits.filter(v => v < 0).length, countR: rUnits.length, count: poker.length + bet.length, bars, st, pR, cashUsdR, cashRialR, wdUsdR, depUsdR, betLeftUsd, betFxRial };
   }, [poker, bet, usdRate, range, hist, anchor]);
   const [status, setStatus] = useState(null);
   useEffect(() => { api(`/api/fun/status${usdRate ? `?usdRate=${Math.round(usdRate)}` : ''}`).then(setStatus).catch(() => {}); }, [usdRate, poker.length, bet.length]);
@@ -233,6 +240,7 @@ export function FunOverview({ poker = [], bet = [], usdRate = 0, monthTo, mode: 
       </> : <>
       <div className={`fu-kpi main ${tone(data.betUsdR)}`}><small>بت · {rLabel}</small><b>{data.hasBet ? bare(data.betRialR) : usdR(data.betUsdR)}</b><em>{data.hasBet ? `(${usdR(data.betUsdR)})` : 'بدون نرخ دلار'}</em></div>
       <div className={`fu-kpi ${tone(data.betUsdAll)}`}><small>{past ? `بت تا آخر ${mName}` : 'بت از ابتدا'}</small><b>{data.hasBet ? bare(data.betRialAll) : usdR(data.betUsdAll)}</b><em>{data.hasBet ? `(${usdR(data.betUsdAll)}) · ` : ''}{faN(bet.filter(x => x.date <= anchor).length)} روز</em></div>
+      {data.betFxRial != null && data.hasBet ? <div className={`fu-kpi ${tone(data.betFxRial)}`} title="اثر تغییر قیمت دلار روی پولِ داخل سایت، از روز واریز تا امروز؛ جزو سود بازی نیست"><small>نوسان دلار · از ابتدا</small><b>{signed(data.betFxRial)}</b><em>مانده × (نرخ امروز − نرخ روز واریز)</em></div> : null}
       {data.wdUsdR || data.depUsdR ? <div className={`fu-kpi cash ${tone(data.cashUsdR)}`} title="برداشت منهای واریز در این بازه (منفی = بیشتر واریز کرده‌ای)؛ جزو سود و زیان نیست"><small>نقدشده · {rLabel}</small><b>{data.hasBet ? signed(data.cashRialR) : `${data.cashUsdR < 0 ? '−' : ''}${usdR(data.cashUsdR)}`}</b><em>{data.hasBet ? `(${data.cashUsdR < 0 ? '−' : ''}${usdR(data.cashUsdR)}) · ` : ''}برداشت {usdR(data.wdUsdR)} · واریز {usdR(data.depUsdR)}{data.betLeftUsd != null ? ` · مانده در سایت ${usdR(data.betLeftUsd)}` : ''}</em></div> : null}
       </>}
     </div>
