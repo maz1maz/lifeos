@@ -4,7 +4,7 @@ Sep 26, 2026 · @Hamid reza
 
 ## مقدمه
 
-این سند از روی ۱۴۴ صفحه یادداشت دست‌نویس کلاس خصوصی زبان (جلسه‌های ۱ تا ۳۱، در دو دفترچه) تهیه شده و به‌جای ترتیب زمانی جلسات، بر اساس **موضوع** دسته‌بندی شده تا مرور و آماده‌سازی برای آیلتس ساده‌تر باشد.
+این سند از روی ۱۴۴ صفحه یادداشت دست‌نویس کلاس خصوصی زبان (جلسه‌های ۱ تا ۳۲، در دو دفترچه) تهیه شده و به‌جای ترتیب زمانی جلسات، بر اساس **موضوع** دسته‌بندی شده تا مرور و آماده‌سازی برای آیلتس ساده‌تر باشد.
 
 ساختار سند:
 
@@ -1583,3 +1583,107 @@ traffic غیرقابل‌شمارش (U) است: "There is a lot of traffic." (ن
 | an award-winning film | /əˈwɔːrd ˌwɪnɪŋ/ | فیلم برندهٔ جایزه | It's an award-winning film. |
 
 **نکته آیلتس (Topic):** "I usually watch films with my sister because we like the same kind of films — mostly comedies and award-winning dramas. We read a review of the film before we choose."
+
+## جلسه ۳۲ (ترم تازه — جلسهٔ ۲): شهر من، زندگی شهری و collocation موسیقی
+
+**برنامهٔ جلسه:** ۱) Collocation — ۲) Voc 35 — ۳) Story 1 — ۴) Topic — ۵) Listen Here, Unit 2 — ۶) Writing (۵۰ کلمه). جلسهٔ بعد: پنجشنبه ۲۶ آذر ۱۴۰۵، ساعت ۱۲ تا ۱:۳۰.
+
+**Topic:** Do you have any sleep habits? Do you know anybody who has any strange habits?
+
+**Writing (۵۰ کلمه، صفحهٔ ۴۳):** Write a paragraph about your morning routine. — اول روی یک برگه یادداشت بردار؛ ترتیب کارها را با **first → then → next → after that → finally** بنویس؛ یک عنوان بگذار، مثلاً **"Getting Ready for the Day"** یا **"My Morning Routine"**.
+
+### داستان و موضوع — اصلاح‌ها
+
+| اشتباه | درست | نکته |
+| --- | --- | --- |
+| Neither of them had not married ever. | Neither of them had ever married. | neither خودش منفی است؛ not نمی‌خواهد. |
+| had read about (/riːd/) | had read about (/red/) | گذشته و قسمت سوم read به‌صورت /red/ تلفظ می‌شود. |
+| She's emotional person. | She's **an** emotional person. | قبل از اسم مفرد قابل‌شمارش a/an لازم است. |
+| We watch film. | We watch **a** film. | |
+| romantic film, comedy film, funny film | romantic film**s**, comedy film**s**, funny film**s** | برای حرف کلی دربارهٔ نوع فیلم، جمع بیاور. |
+| We laugh and good feeling. | We laugh and **have a** good feeling. | |
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| allowed (adj.) = let, permit | /əˈlaʊd/ | مجاز، اجازه‌داده‌شده | Smoking is not allowed here. |
+| emotional (adj.) | /ɪˈmoʊʃənl/ | احساساتی | She cries at sad films; she's an emotional person. |
+| sleep habits | /sliːp ˈhæbɪts/ | عادت‌های خواب | I have strange sleep habits. |
+| strange (adj.) | /streɪndʒ/ | عجیب | My brother has some strange habits. |
+| morning routine | /ˈmɔːrnɪŋ ruːˈtiːn/ | کارهای روزمرهٔ صبح | My morning routine is simple. |
+
+### شهر من — Voc 35
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| castle (n.) | /ˈkæsl/ | قلعه | There's an old castle on the hill. |
+| palace (n.) | /ˈpæləs/ | کاخ، قصر | Golestan Palace is in Tehran. |
+| statue (n.) | /ˈstætʃuː/ | مجسمه | There's a statue in the square. |
+| square (n.) | /skwer/ | میدان | Naqsh-e Jahan Square is in Isfahan. |
+| cathedral (n.) | /kəˈθiːdrəl/ | کلیسای جامع (بزرگ) | Vank Cathedral is in Isfahan. |
+| church (n.) | /tʃɜːrtʃ/ | کلیسا | They go to church on Sundays. |
+| Christian (n./adj.) | /ˈkrɪstʃən/ | مسیحی | Christians pray in a church. |
+| temple (n.) | /ˈtempl/ | معبد | We visited a temple in India. |
+| Hindu (n.) — Hindus | /ˈhɪnduː/ | هندو (پیرو آیین هندو) | Hindus pray in a temple. |
+| Buddhist (n.) — Buddhists | /ˈbʊdɪst/ | بودایی | Buddhists also have temples. |
+| mosque (n.) | /mɒsk/ | مسجد | The mosque has a beautiful blue dome. |
+| Muslim (n./adj.) | /ˈmʊzlɪm/ , /ˈmʌzləm/ | مسلمان | Muslims pray in a mosque. |
+| market (n.) | /ˈmɑːrkɪt/ | بازار | Tabriz has a famous old market. |
+| bridge (n.) | /brɪdʒ/ | پل | Si-o-se-pol is a famous bridge. |
+| museum (n.) | /mjuˈziːəm/ | موزه | Let's visit the museum. |
+
+### واقعیت‌های یک شهر — Voc 35 (B)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| facts (n.) | /fækts/ | واقعیت‌ها، حقایق | Here are some facts about my city. |
+| city (n.) | /ˈsɪti/ | شهر (بزرگ) | Tehran is a big city. |
+| town (n.) | /taʊn/ | شهر کوچک | I grew up in a small town. |
+| village (n.) | /ˈvɪlɪdʒ/ | روستا | My grandparents live in a village. |
+| medium-sized (adj.) | /ˈmiːdiəm saɪzd/ | با اندازهٔ متوسط | It's a medium-sized city. |
+| location (n.) | /loʊˈkeɪʃn/ | مکان، موقعیت | The city has a great location by the sea. |
+| Poland | /ˈpoʊlənd/ | لهستان | Krakow is in the south of Poland. |
+| population (n.) | /ˌpɒpjuˈleɪʃn/ | جمعیت | The population is about two million. |
+| over | /ˈoʊvər/ | بیش از | The city has over a million people. |
+| about | /əˈbaʊt/ | حدود، تقریباً | It's about 300 km from Tehran. |
+| just under | /dʒʌst ˈʌndər/ | کمی کمتر از | The population is just under a million. |
+| modern (adj.) | /ˈmɒdərn/ | مدرن، امروزی | It's a modern city with tall buildings. |
+| industrial (adj.) | /ɪnˈdʌstriəl/ | صنعتی | Arak is an industrial city. |
+| historic (adj.) | /hɪˈstɔːrɪk/ | تاریخی | Yazd is a historic city. |
+
+### نظر دربارهٔ شهر — Voc 35 (C)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| opinion (n.) | /əˈpɪnjən/ | نظر | In my opinion, Tehran is too crowded. |
+| busy (adj.) — busy shops, a busy street | /ˈbɪzi/ | شلوغ — مغازه‌های شلوغ، خیابان شلوغ | It's a busy street with lots of shops. |
+| crowded (adj.) | /ˈkraʊdɪd/ | پرازدحام، پرجمعیت | The metro is crowded in the morning. |
+| polluted (adj.) | /pəˈluːtɪd/ | آلوده | The air in big cities is polluted. |
+| pollution (n.) | /pəˈluːʃn/ | آلودگی | Air pollution is a big problem. |
+| dirty ≠ clean (adj.) | /ˈdɜːrti/ ≠ /kliːn/ | کثیف ≠ تمیز | The streets are clean and safe. |
+| cosmopolitan (adj.) | /ˌkɒzməˈpɒlɪtən/ | جهان‌وطن، بین‌المللی (با مردمی از فرهنگ‌های مختلف) | London is a very cosmopolitan city. |
+| There's lots to do. ≠ There's nothing to do. | /lɒts tə duː/ | کارهای زیادی برای انجام دادن هست ≠ هیچ کاری نیست | There's lots to do in the evenings. |
+| nightlife (n.) | /ˈnaɪtlaɪf/ | تفریحات شبانه | The city has a great nightlife. |
+| safe ≠ dangerous (adj.) | /seɪf/ ≠ /ˈdeɪndʒərəs/ | امن ≠ خطرناک | Is it safe to walk at night? |
+| city living | /ˈsɪti ˈlɪvɪŋ/ | زندگی شهری | City living can be stressful. |
+| the disadvantages of … | /ˌdɪsədˈvæntɪdʒɪz/ | معایب، بدی‌های … | The disadvantages of city living are traffic and pollution. |
+
+**line و lane:** **line** (n.) = ۱) خط روی کاغذ، ۲) صف (= queue)، ۳) خط و چروک صورت. — **lane** (n.) = ۱) راه یا جادهٔ باریک، ۲) خط (لاین) در جاده.
+
+**نکته آیلتس:** برای سؤال «Do you prefer living in a city or the countryside?»: "The city is cosmopolitan and there's lots to do, but it's crowded and polluted, and you often arrive late at work because of the traffic."
+
+### Collocation: music (موسیقی)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| compose / write music | /kəmˈpoʊz/ | ساختن (نوشتن) موسیقی | He composes music for films. |
+| listen to music | /ˈlɪsn tə ˈmjuːzɪk/ | گوش دادن به موسیقی | I listen to music on the bus. |
+| perform music | /pərˈfɔːrm/ | اجرا کردن موسیقی | The band performed music from the 80s. |
+| music appeals to (you) | /əˈpiːlz tuː/ | موسیقی (برایت) جذاب است، به دلت می‌نشیند | Jazz doesn't really appeal to me. |
+| background music | /ˈbækɡraʊnd/ | موسیقی پس‌زمینه | The café plays soft background music. |
+| live music | /laɪv/ | موسیقی زنده | The restaurant has live music on Fridays. |
+| folk music | /foʊk/ | موسیقی محلی | I love Iranian folk music. |
+| classical music | /ˈklæsɪkl/ | موسیقی کلاسیک | Classical music helps me study. |
+| The music is deafening. | /ˈdefnɪŋ/ | موسیقی کرکننده است | Turn it down — the music is deafening! |
+| a piece of music | /piːs/ | یک قطعه موسیقی | It's a beautiful piece of music. |
+
+**نکته:** folk را /foʊk/ تلفظ کن (حرف l خوانده نمی‌شود)؛ live در live music هم /laɪv/ است.
