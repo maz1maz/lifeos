@@ -187,7 +187,7 @@ export async function runScheduled(env) {
   const changed5 = heavy ? (await H.ensureStatementReminder(db).catch(() => ({ created: 0 }))).created > 0 : false;
   const changed6 = heavy ? (await H.syncAllGoogleCalendars(db).catch(() => ({ changed: false }))).changed : false;
   const changed7 = await H.cryptoTick(db).catch(e => { console.error('crypto', e); return false; }); // self-paced: once an hour per admin
-  const changed8 = await H.refreshSeriesEpisodes(db).catch(e => { console.error('series', e); return false; }); // ≤4 shows/tick, each every 6 h
+  const changed8 = await H.refreshSeriesEpisodes(db, { notify: true }).catch(e => { console.error('series', e); return false; }); // ≤4 shows/tick, each every 6 h
   if (changed0 || changed1 || changed2 || changed3 || changed4 || changed5 || changed6 || changed7 || changed8) await H.write(db);
 }
 

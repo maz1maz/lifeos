@@ -1551,15 +1551,24 @@ async function main() {
       const realFetch = globalThis.fetch, day = n => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
       let future = 7;
       const eps = () => [1, 2, 3, 4].map(n => ({ season: 1, number: n, airdate: n <= 2 ? day(-10) : day(n === 3 ? future : 30) }));
-      globalThis.fetch = async url => String(url).includes('api.tvmaze.com/shows/9901') ? new Response(JSON.stringify({ id: 9901, name: 'Cron Show', status: 'Running', _embedded: { episodes: eps() } }), { headers: { 'content-type': 'application/json' } }) : new Response('{}', { status: 404 });
-      let sid;
+      const sent = []; env.TELEGRAM_BOT_TOKEN = 'TEST';
+      await call('/api/me', { method: 'PATCH', cookie, body: { telegramUserId: '777004' } });
+      globalThis.fetch = async (url, init) => {
+        if (String(url).includes('api.telegram.org')) { if (typeof init.body === 'string') sent.push(JSON.parse(init.body)); return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { headers: { 'content-type': 'application/json' } }); }
+        return String(url).includes('api.tvmaze.com/shows/9901') ? new Response(JSON.stringify({ id: 9901, name: 'Cron Show', status: 'Running', _embedded: { episodes: eps() } }), { headers: { 'content-type': 'application/json' } }) : new Response('{}', { status: 404 });
+      };
+      let sid, manual;
       try {
         const add = await call('/api/movies/from-tvmaze', { method: 'POST', cookie, body: { tvmazeId: 9901, status: 'watching', currentSeason: 1, currentEpisode: 2 } });
         sid = add.d.id;
         check('series added with 2 aired of 4', add.status === 201 && add.d.seasonEpisodes[1].aired === 2, JSON.stringify(add.d.seasonEpisodes));
         future = -1; // episode 3 has aired since
         const waits = []; await worker.scheduled({ cron: '*/5 * * * *', scheduledTime: Date.now() }, env, { waitUntil: p => waits.push(p) }); await Promise.allSettled(waits);
-      } finally { globalThis.fetch = realFetch; }
+        future = -2; manual = await call('/api/series/refresh', { method: 'POST', cookie });
+      } finally { globalThis.fetch = realFetch; delete env.TELEGRAM_BOT_TOKEN; await call('/api/me', { method: 'PATCH', cookie, body: { telegramUserId: null } }); }
+      const tg = sent.find(m => /Cron Show/.test(m.text || ''));
+      check('cron sends Telegram on a newly aired episode', !!tg && tg.chat_id === '777004' && /یک قسمت تازه/.test(tg.text), JSON.stringify(sent.map(m => m.text)).slice(0, 300));
+      check('manual series refresh endpoint refreshes now', manual.status === 200 && manual.d.refreshed >= 1, JSON.stringify(manual.d));
       const row = (await call('/api/movies', { cookie })).d.items?.find?.(x => x.id === sid) || ((await call('/api/movies', { cookie })).d || []).find?.(x => x.id === sid);
       check('cron refreshes aired episodes of a watching series', !!row && row.seasonEpisodes[1].aired === 3 && row.airedInSeason === 3 && row.currentEpisode === 2 && row.tvRefreshedAt > 0, JSON.stringify(row && [row.seasonEpisodes, row.airedInSeason]));
       await call('/api/movies/' + sid, { method: 'DELETE', cookie });

@@ -1,6 +1,6 @@
 // Series & movies pages (tracker, detail drawers, TVmaze/TMDB search), split out of main.jsx so they load on demand.
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, Search, Star, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, RefreshCw, Search, Star, Trash2, X } from 'lucide-react';
 import { api, isoToday, fa, faDigits, JALALI_MONTHS, iso, fromIso, toJalali, seasonAiredCount, seasonTotalCount, seriesHasFresh, watchLabel, waitingNewSeason, episodesWatchedCount, seriesAiredTotal, SERIES_TABS, seriesInTab, SHOW_STATUS_FA, readDataUrl, jalaliDayLabel } from './main-util';
 
 function ShowPreview({ show, added, busy, onAdd, onOpen, onClose }) {
@@ -91,6 +91,13 @@ export function SeriesReact({ Nav }) {
   const [bingersPreview, setBingersPreview] = useState(null);
   const [bingersSelected, setBingersSelected] = useState(new Set());
   const [bingersBusy, setBingersBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshAll = async () => {
+    setRefreshing(true);
+    try { const r = await api('/api/series/refresh', { method: 'POST' }); await load(); flash(`${fa(r.refreshed || 0)} سریال به‌روز شد`); }
+    catch (e) { setNotice(e.message); }
+    finally { setRefreshing(false); }
+  };
 
   const flash = (msg, ms = 2400) => { setToast(msg); setTimeout(() => setToast(''), ms); };
   const load = () => api('/api/movies').then(data => setItems((data.items || []).filter(x => x.type === 'series'))).catch(e => setNotice(e.message));
@@ -210,7 +217,10 @@ export function SeriesReact({ Nav }) {
           )}
         </div>
 
-        <button type="button" className="strk-more-btn" style={{ marginBottom: 14 }} onClick={() => setBingersOpen(v => !v)}>📥 ایمپورت از Bingers</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+          <button type="button" className="strk-more-btn" disabled={refreshing} onClick={refreshAll} title="گرفتن قسمت‌های تازه از TVMaze"><RefreshCw size={14} className={refreshing ? 'strk-spin' : ''} /> {refreshing ? 'در حال به‌روزرسانی…' : 'به‌روزرسانی قسمت‌ها'}</button>
+          <button type="button" className="strk-more-btn" onClick={() => setBingersOpen(v => !v)}>📥 ایمپورت از Bingers</button>
+        </div>
         {bingersOpen && (
           <section className="strk-upnext" style={{ marginBottom: 16 }}>
             <div className="strk-upnext-head"><h2>ایمپورت از Bingers</h2><span>library.csv الزامی · watches.csv اختیاری</span></div>

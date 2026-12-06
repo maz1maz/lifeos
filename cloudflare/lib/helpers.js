@@ -550,25 +550,35 @@ function betRollup(all,month){let items=[],prev=null,st={month:month||null,days:
   }
   /* cron: آمار قسمت‌های پخش‌شده فقط موقع افزودن سریال از TVMaze گرفته می‌شد و دیگر هرگز تازه نمی‌شد
      (برای همین «منتظر قسمت بعد» می‌ماند). هر تیک چند سریالِ در حال دیدن/در صف را که آمارشان کهنه است تازه می‌کند. */
-  async function refreshSeriesEpisodes(db, limit=4){
-    const now=Date.now(), H6=6*3600e3, D7=7*86400e3;
+  async function refreshSeriesEpisodes(db, opt={}){
+    const limit=opt.limit||4, now=Date.now(), H6=6*3600e3, D7=7*86400e3;
+    const airedFrom=(r)=>{const cur=Number(r.currentSeason)||1,by=r.seasonEpisodes||{};return Object.keys(by).reduce((n,k)=>Number(k)>=cur?n+(Number(by[k]&&by[k].aired)||0):n,0)};
     const due=(db.movies||[]).filter(x=>x.type==='series'&&(x.status==='watching'||x.status==='watchlist')&&(x.tvmazeId||x.title))
-      .filter(x=>now-(Number(x.tvRefreshedAt)||0)>(/ended/i.test(x.showStatus||'')?D7:H6))
+      .filter(x=>opt.userId?x.userId===opt.userId:true)
+      .filter(x=>opt.force||now-(Number(x.tvRefreshedAt)||0)>(/ended/i.test(x.showStatus||'')?D7:H6))
       .sort((a,b)=>(Number(a.tvRefreshedAt)||0)-(Number(b.tvRefreshedAt)||0)).slice(0,limit);
-    let changed=false;
+    let changed=false, refreshed=0; const news=new Map();
     for(const r of due){
       r.tvRefreshedAt=now; changed=true;
       try{
         const show=await fetchTvMazeShowFull(r.tvmazeId, r.tvmazeId?null:r.title);
         if(!show||!show._embedded)continue;
         if(!r.tvmazeId)r.tvmazeId=show.id;
+        const before=airedFrom(r), hadStats=!!(r.seasonEpisodes&&Object.keys(r.seasonEpisodes).length);
         const prog=progressFromShow(show, Number(r.currentSeason)||1, null);
         if(prog.bySeason&&Object.keys(prog.bySeason).length)r.seasonEpisodes=prog.bySeason;
         if(show.status)r.showStatus=show.status;
         if(r.status==='watching'&&r.currentSeason!=null){const st=seasonTotAired(r.seasonEpisodes||{}, Number(r.currentSeason)||1);if(st.displayTotal)r.totalEpisodes=st.displayTotal;r.airedInSeason=st.aired}
+        refreshed++;
+        const gained=airedFrom(r)-before;
+        if(opt.notify&&hadStats&&r.status==='watching'&&gained>0){const L=news.get(r.userId)||[];L.push('🎬 '+r.title+' — '+(gained===1?'یک قسمت تازه':gained.toLocaleString('fa-IR')+' قسمت تازه')+' پخش شد');news.set(r.userId,L)}
       }catch(e){}
     }
-    return changed;
+    for(const [uid,lines] of news){
+      const user=(db.users||[]).find(u=>u.id===uid);
+      if(user&&user.telegramUserId&&TELEGRAM_BOT_TOKEN&&user.tgSeriesOn!==false){try{await tgSend(user.telegramUserId,'📺 قسمت تازهٔ سریال‌هایت\n\n'+lines.join('\n'))}catch(e){}}
+    }
+    return opt.userId?{changed,refreshed}:changed;
   }
   function clampEpisodeAgainstSeason(row, season, episode){
     season=Number(season)||1;
