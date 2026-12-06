@@ -1565,12 +1565,19 @@ async function main() {
         future = -1; // episode 3 has aired since
         const waits = []; await worker.scheduled({ cron: '*/5 * * * *', scheduledTime: Date.now() }, env, { waitUntil: p => waits.push(p) }); await Promise.allSettled(waits);
         future = -2; manual = await call('/api/series/refresh', { method: 'POST', cookie });
+        await worker.fetch(new Request('https://worker-smoke.local/api/telegram/webhook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ update_id: 9901, callback_query: { id: 'qs', from: { id: 777004 }, data: 'sw:' + sid, message: { message_id: 7, chat: { id: 777004 }, text: 'x' } } }) }), env, { waitUntil() {} });
+        const off = await call('/api/me', { method: 'PATCH', cookie, body: { tgSeriesOn: false } }), meOff = (await call('/api/me', { cookie })).d.user;
+        check('series Telegram alerts can be switched off', off.status === 200 && meOff.tgSeriesOn === false, JSON.stringify(meOff && meOff.tgSeriesOn));
+        await call('/api/me', { method: 'PATCH', cookie, body: { tgSeriesOn: true } });
       } finally { globalThis.fetch = realFetch; delete env.TELEGRAM_BOT_TOKEN; await call('/api/me', { method: 'PATCH', cookie, body: { telegramUserId: null } }); }
       const tg = sent.find(m => /Cron Show/.test(m.text || ''));
       check('cron sends Telegram on a newly aired episode', !!tg && tg.chat_id === '777004' && /یک قسمت تازه/.test(tg.text), JSON.stringify(sent.map(m => m.text)).slice(0, 300));
+      check('new-episode alert carries a «دیدم» button', !!tg && tg.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data === 'sw:' + sid, JSON.stringify(tg && tg.reply_markup));
+      const ans = sent.find(m => m.callback_query_id === 'qs');
+      check('«دیدم» button answers with the recorded episode', !!ans && /قسمت ۳/.test(ans.text), JSON.stringify(ans));
       check('manual series refresh endpoint refreshes now', manual.status === 200 && manual.d.refreshed >= 1, JSON.stringify(manual.d));
       const row = (await call('/api/movies', { cookie })).d.items?.find?.(x => x.id === sid) || ((await call('/api/movies', { cookie })).d || []).find?.(x => x.id === sid);
-      check('cron refreshes aired episodes of a watching series', !!row && row.seasonEpisodes[1].aired === 3 && row.airedInSeason === 3 && row.currentEpisode === 2 && row.tvRefreshedAt > 0, JSON.stringify(row && [row.seasonEpisodes, row.airedInSeason]));
+      check('cron refreshes aired episodes; «دیدم» moves to the new one', !!row && row.seasonEpisodes[1].aired === 3 && row.airedInSeason === 3 && row.currentEpisode === 3 && row.tvRefreshedAt > 0, JSON.stringify(row && [row.seasonEpisodes, row.airedInSeason]));
       await call('/api/movies/' + sid, { method: 'DELETE', cookie });
     }
     // free reminder tied to a project, then delivered by the real cron → Telegram path
