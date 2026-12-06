@@ -1546,6 +1546,24 @@ async function main() {
       check('crypto alert reports when it last fired', !!(await call('/api/crypto/alert', { cookie })).d.lastAlertAt);
       await call('/api/me', { method: 'PATCH', cookie, body: { telegramUserId: null } });
     }
+    {
+      // series: the cron re-reads TVMaze so newly aired episodes show up (the stats used to stay frozen at add time)
+      const realFetch = globalThis.fetch, day = n => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
+      let future = 7;
+      const eps = () => [1, 2, 3, 4].map(n => ({ season: 1, number: n, airdate: n <= 2 ? day(-10) : day(n === 3 ? future : 30) }));
+      globalThis.fetch = async url => String(url).includes('api.tvmaze.com/shows/9901') ? new Response(JSON.stringify({ id: 9901, name: 'Cron Show', status: 'Running', _embedded: { episodes: eps() } }), { headers: { 'content-type': 'application/json' } }) : new Response('{}', { status: 404 });
+      let sid;
+      try {
+        const add = await call('/api/movies/from-tvmaze', { method: 'POST', cookie, body: { tvmazeId: 9901, status: 'watching', currentSeason: 1, currentEpisode: 2 } });
+        sid = add.d.id;
+        check('series added with 2 aired of 4', add.status === 201 && add.d.seasonEpisodes[1].aired === 2, JSON.stringify(add.d.seasonEpisodes));
+        future = -1; // episode 3 has aired since
+        const waits = []; await worker.scheduled({ cron: '*/5 * * * *', scheduledTime: Date.now() }, env, { waitUntil: p => waits.push(p) }); await Promise.allSettled(waits);
+      } finally { globalThis.fetch = realFetch; }
+      const row = (await call('/api/movies', { cookie })).d.items?.find?.(x => x.id === sid) || ((await call('/api/movies', { cookie })).d || []).find?.(x => x.id === sid);
+      check('cron refreshes aired episodes of a watching series', !!row && row.seasonEpisodes[1].aired === 3 && row.airedInSeason === 3 && row.currentEpisode === 2 && row.tvRefreshedAt > 0, JSON.stringify(row && [row.seasonEpisodes, row.airedInSeason]));
+      await call('/api/movies/' + sid, { method: 'DELETE', cookie });
+    }
     // free reminder tied to a project, then delivered by the real cron → Telegram path
     check('reminder tied to an unknown project is refused', (await ext('/api/ext/reminders', { method: 'POST', token, body: { projectId: 'nope', title: 'x', date: today(), time: '10:00' } })).status === 400);
     const tz = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(Date.now() - 2 * 60e3));

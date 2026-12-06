@@ -548,6 +548,28 @@ function betRollup(all,month){let items=[],prev=null,st={month:month||null,days:
     }catch(e){}
     return row;
   }
+  /* cron: آمار قسمت‌های پخش‌شده فقط موقع افزودن سریال از TVMaze گرفته می‌شد و دیگر هرگز تازه نمی‌شد
+     (برای همین «منتظر قسمت بعد» می‌ماند). هر تیک چند سریالِ در حال دیدن/در صف را که آمارشان کهنه است تازه می‌کند. */
+  async function refreshSeriesEpisodes(db, limit=4){
+    const now=Date.now(), H6=6*3600e3, D7=7*86400e3;
+    const due=(db.movies||[]).filter(x=>x.type==='series'&&(x.status==='watching'||x.status==='watchlist')&&(x.tvmazeId||x.title))
+      .filter(x=>now-(Number(x.tvRefreshedAt)||0)>(/ended/i.test(x.showStatus||'')?D7:H6))
+      .sort((a,b)=>(Number(a.tvRefreshedAt)||0)-(Number(b.tvRefreshedAt)||0)).slice(0,limit);
+    let changed=false;
+    for(const r of due){
+      r.tvRefreshedAt=now; changed=true;
+      try{
+        const show=await fetchTvMazeShowFull(r.tvmazeId, r.tvmazeId?null:r.title);
+        if(!show||!show._embedded)continue;
+        if(!r.tvmazeId)r.tvmazeId=show.id;
+        const prog=progressFromShow(show, Number(r.currentSeason)||1, null);
+        if(prog.bySeason&&Object.keys(prog.bySeason).length)r.seasonEpisodes=prog.bySeason;
+        if(show.status)r.showStatus=show.status;
+        if(r.status==='watching'&&r.currentSeason!=null){const st=seasonTotAired(r.seasonEpisodes||{}, Number(r.currentSeason)||1);if(st.displayTotal)r.totalEpisodes=st.displayTotal;r.airedInSeason=st.aired}
+      }catch(e){}
+    }
+    return changed;
+  }
   function clampEpisodeAgainstSeason(row, season, episode){
     season=Number(season)||1;
     let ep=episode==null?null:Number(episode);
@@ -1698,7 +1720,7 @@ function learnedCategory(db,userId,title){let key=catKey(title);if(!key||catKeyG
     jalaliToGregorianIso, jalaliDateLabel, parseCsvRows, findBankHeaderRow, bankColIndex, parseBankAmount, parseBankStatementRows,
     filterTransactions, csvEscape, advanceRecurringTransactions, enNum, addDaysIso, parsePersianAmount, extractAmountFromText, extractDateFromText, extractTimeFromText, parseLifeText, applyParsedActions, normTitle, applySeriesAction, parseBingersLibrary, parseBingersWatches, fetchTvMazeNextEpisode, mapConcurrent, aiComplete, aiExtractActions, pearson, correlationLabel, seasonStatsFromEpisodes, seasonTotAired, fetchTvMazeShowFull, progressFromShow, ensureSeriesTvMazeData, clampEpisodeAgainstSeason,
     officeDayWarning, IRAN_WEEK_NOTE, parseSleepHours, isExpenseTx, isPassThroughTitle, suggestCategoryKeyword, catKey, catKeyGeneric, learnedCategory, isIncomeTx, stripBalanceNotes, stripRefNumbers, matchBankStatementItems, ensureStatementReminder, betRollup, betAutoStart, betLatest, betDaysOf, normalizeCategoryName, categorizeTransaction, decodeXmlEntities, extractTag, extractAttr, parseFeed, isMostlyLatin, textSimilarityScore, syncOneNewsSource, syncAllNewsSources, pruneNews, newsRead, newsWrite, migrateNewsOut, periodRange, computeGoalProgress, nextAnnualOccurrence, rapidApiGet, apiFootballFetch, FREE_LEAGUES, ESPN_LEAGUE_IDS, fetchEspnScoreboard, fetchTheSportsDb, fetchFreeLeagueDay, mapEspnEvent, mapTheSportsDbEvent, fetchVarzesh3Livescore, mapEspnStandings, mapTsdbStandings, fetchVarzesh3LeaguePage, parseVarzesh3Standings, fetchFreeLeagueStandings, fetchFreeLeagueRange, cachedLeagueRange, settleStaleLive, withAiNote, xbetGet, sofaGet, assetCurrency, fetchCryptoPriceUsd, fetchStockPriceUsd, fetchUsStocksQuote,
-    discoverFeed, extractArticle, parseBrokerOrders,recordDailyClose,fixDepositTransfers,translateToFa, fetchTsePrice, refreshTsePrices, tseMarketOpen, refreshAllCryptoPrices, cryptoTick, computeHoldings, portfolioTotals, evaluateAlerts, checkRateLimit, clearRateLimit, clientIp, hashPin, genLinkCode, tgApi, tgSend, tgSendDocument, redactForBackup, userSnapshot, backupDbToTelegram, buildProjectsWeekly, funCheck, funMonth, isAdmin, adminOverview, studentMoney, courseDues, projectDues, courseSessions, buildCoursesMonthly, feeRemindersDue, sendFeeReminders, vocabRead, tutorLogRead, tutorLogWrite, vocabWrite, vocabSummary, wordOfDay, hardWord, tgSendHardWord, vocabLearn, vocabStar, handleTelegramMessage, tgCheckReports, COLS, colOf, cleanItem, shopList, shopAdd, lifeDueLines, checkReminderNotifications, handleTelegramCallback, reminderAct, sendWebPush, vapidKeys, notifyUser, fetchTehranWeatherBrief, buildMorningBrief, buildMonthlyReport, buildWeeklyReport, monthStats, recurringList, nextRecurDate, jParts, buildEveningReport, tehranHourNow, refreshPricesAndAlerts,
+    discoverFeed, extractArticle, parseBrokerOrders,recordDailyClose,fixDepositTransfers,translateToFa, fetchTsePrice, refreshTsePrices, tseMarketOpen, refreshAllCryptoPrices, cryptoTick, computeHoldings, portfolioTotals, evaluateAlerts, checkRateLimit, clearRateLimit, clientIp, hashPin, genLinkCode, tgApi, tgSend, tgSendDocument, redactForBackup, userSnapshot, backupDbToTelegram, buildProjectsWeekly, funCheck, funMonth, isAdmin, adminOverview, studentMoney, courseDues, projectDues, courseSessions, buildCoursesMonthly, feeRemindersDue, sendFeeReminders, vocabRead, tutorLogRead, tutorLogWrite, vocabWrite, vocabSummary, wordOfDay, hardWord, tgSendHardWord, vocabLearn, vocabStar, handleTelegramMessage, tgCheckReports, refreshSeriesEpisodes, COLS, colOf, cleanItem, shopList, shopAdd, lifeDueLines, checkReminderNotifications, handleTelegramCallback, reminderAct, sendWebPush, vapidKeys, notifyUser, fetchTehranWeatherBrief, buildMorningBrief, buildMonthlyReport, buildWeeklyReport, monthStats, recurringList, nextRecurDate, jParts, buildEveningReport, tehranHourNow, refreshPricesAndAlerts,
     googleCalendarConfigured, googleCalendarStateCookie, googleCalendarErrorMessage, googleCalendarAuthUrl, exchangeGoogleCalendarCode, googleCalendarAccount, syncGoogleCalendar, calendarFeed, syncAllGoogleCalendars, GOOGLE_CALENDAR_SCOPES,
     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, GOOGLE_CALENDAR_REDIRECT_URI, API_FOOTBALL_KEY, TMDB_API_KEY, TELEGRAM_BOT_TOKEN,
     SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REDIRECT_URI, YOUTUBE_REDIRECT_URI, AI_PROVIDER_API_KEY: AI_PROVIDER_API_KEY || (env.AI ? 'workers-ai' : ''), AI_MODEL, RAPIDAPI_KEY, STOCK_API_KEY };
