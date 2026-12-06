@@ -482,8 +482,19 @@ function betRollup(all,month){let items=[],prev=null,st={month:month||null,days:
     const cap = aired>0 ? aired : 0;
     return {total, aired, cap, displayTotal: total||aired||0};
   }
+  /* «Monster (2022)» / «Euphoria (US)» (عنوان‌های Bingers): بدون پرانتز جستجو کن و با سال/کشور درست را بردار */
+  async function findTvMazeShow(title){
+    const m=String(title||'').trim().match(/^(.*?)\s*\((\d{4}|US|UK|AU|CA|NZ|IE)\)\s*$/i),base=m?m[1]:String(title||'').trim(),tag=m?m[2].toUpperCase():'';
+    if(!base)return null;
+    const r=await fetch('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(base));if(!r.ok)return null;
+    const list=(await r.json()).map(x=>x.show).filter(Boolean),norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g,'');
+    const cc=x=>((x.network&&x.network.country)||(x.webChannel&&x.webChannel.country)||{}).code||'';
+    const ok=x=>!tag||(/^\d{4}$/.test(tag)?String(x.premiered||'').startsWith(tag):cc(x)===(tag==='UK'?'GB':tag));
+    return list.find(x=>norm(x.name)===norm(base)&&ok(x))||(!tag&&list.find(x=>norm(x.name)===norm(base)))||null;
+  }
   async function fetchTvMazeShowFull(tvmazeId, name){
     let show=null;
+    if(!tvmazeId && name && /\((\d{4}|US|UK|AU|CA|NZ|IE)\)\s*$/i.test(name)){const f=await findTvMazeShow(name);if(f)tvmazeId=f.id}
     if(tvmazeId){
       let r=await fetch('https://api.tvmaze.com/shows/'+encodeURIComponent(tvmazeId)+'?embed=episodes');
       if(r.ok) show=await r.json();
@@ -551,18 +562,24 @@ function betRollup(all,month){let items=[],prev=null,st={month:month||null,days:
   /* cron: آمار قسمت‌های پخش‌شده فقط موقع افزودن سریال از TVMaze گرفته می‌شد و دیگر هرگز تازه نمی‌شد
      (برای همین «منتظر قسمت بعد» می‌ماند). هر تیک چند سریالِ در حال دیدن/در صف را که آمارشان کهنه است تازه می‌کند. */
   async function refreshSeriesEpisodes(db, opt={}){
-    const limit=opt.limit||4, now=Date.now(), H6=6*3600e3, D7=7*86400e3;
+    const limit=opt.limit||8, now=Date.now(), H6=6*3600e3, D7=7*86400e3;
     const airedFrom=(r)=>{const cur=Number(r.currentSeason)||1,by=r.seasonEpisodes||{};return Object.keys(by).reduce((n,k)=>Number(k)>=cur?n+(Number(by[k]&&by[k].aired)||0):n,0)};
     const due=(db.movies||[]).filter(x=>x.type==='series'&&(x.status==='watching'||x.status==='watchlist')&&(x.tvmazeId||x.title))
       .filter(x=>opt.userId?x.userId===opt.userId:true)
       .filter(x=>opt.force||now-(Number(x.tvRefreshedAt)||0)>(/ended/i.test(x.showStatus||'')?D7:H6))
-      .sort((a,b)=>(Number(a.tvRefreshedAt)||0)-(Number(b.tvRefreshedAt)||0)).slice(0,limit);
+      .sort((a,b)=>((a.status==='watching')===(b.status==='watching')?0:a.status==='watching'?-1:1)||(Number(a.tvRefreshedAt)||0)-(Number(b.tvRefreshedAt)||0)).slice(0,limit);
     let changed=false, refreshed=0; const news=new Map();
     for(const r of due){
       r.tvRefreshedAt=now; changed=true;
       try{
-        const show=await fetchTvMazeShowFull(r.tvmazeId, r.tvmazeId?null:r.title);
+        let show=await fetchTvMazeShowFull(r.tvmazeId, r.tvmazeId?null:r.title);
+        /* وصل به سریال اشتباه (بدون هیچ قسمتی، مثل «In Development») → از روی عنوان دوباره پیدا کن */
+        if(r.tvmazeId&&/\((\d{4}|US|UK|AU|CA|NZ|IE)\)\s*$/i.test(r.title||'')&&!(show&&show._embedded&&(show._embedded.episodes||[]).length)){const f=await findTvMazeShow(r.title);if(f&&String(f.id)!==String(r.tvmazeId)){const alt=await fetchTvMazeShowFull(f.id,null);if(alt&&alt._embedded&&(alt._embedded.episodes||[]).length){show=alt;r.tvmazeId=alt.id}}}
         if(!show||!show._embedded)continue;
+        if(!r.tvmazeId)r.tvmazeId=show.id;
+        if(!r.posterUrl&&show.image)r.posterUrl=show.image.medium||show.image.original||null;
+        if(!r.network)r.network=(show.network&&show.network.name)||(show.webChannel&&show.webChannel.name)||'';
+        if(r.tmdbRating==null&&show.rating&&show.rating.average!=null)r.tmdbRating=show.rating.average;
         if(!r.tvmazeId)r.tvmazeId=show.id;
         const before=airedFrom(r), hadStats=!!(r.seasonEpisodes&&Object.keys(r.seasonEpisodes).length);
         const prog=progressFromShow(show, Number(r.currentSeason)||1, null);

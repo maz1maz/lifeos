@@ -1612,6 +1612,28 @@ async function main() {
       check('cron refreshes aired episodes; «دیدم» moves to the new one', !!row && row.seasonEpisodes[1].aired === 3 && row.airedInSeason === 3 && row.currentEpisode === 3 && row.tvRefreshedAt > 0, JSON.stringify(row && [row.seasonEpisodes, row.airedInSeason]));
       await call('/api/movies/' + sid, { method: 'DELETE', cookie });
     }
+    {
+      // «Euphoria (US)» without a TVMaze id, and «The Killing (US)» stuck on an empty wrong match → found by name + country, poster filled
+      const realFetch = globalThis.fetch, J = o => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json' } });
+      const ep = [{ season: 1, number: 1, airdate: '2020-01-01' }, { season: 1, number: 2, airdate: '2020-01-08' }];
+      globalThis.fetch = async url => {
+        const u = String(url);
+        if (u.includes('/search/shows?q=Euphoria')) return J([{ show: { id: 28827, name: 'Euphoria', premiered: '2012-11-30', network: { country: { code: 'IL' } } } }, { show: { id: 28826, name: 'Euphoria', premiered: '2019-06-16', network: { country: { code: 'US' } } } }]);
+        if (u.includes('/search/shows?q=The%20Killing')) return J([{ show: { id: 35, name: 'The Killing', premiered: '2011-04-03', network: { country: { code: 'US' } } } }]);
+        if (u.includes('/shows/28826?')) return J({ id: 28826, name: 'Euphoria', status: 'Running', image: { medium: 'https://static.tvmaze.com/e.jpg' }, _embedded: { episodes: ep } });
+        if (u.includes('/shows/35?')) return J({ id: 35, name: 'The Killing', status: 'Ended', image: { medium: 'https://static.tvmaze.com/k.jpg' }, _embedded: { episodes: ep } });
+        if (u.includes('/shows/56346?')) return J({ id: 56346, name: 'The Killing', status: 'In Development', _embedded: { episodes: [] } });
+        return new Response('{}', { status: 404 });
+      };
+      const a = await call('/api/movies', { method: 'POST', cookie, body: { title: 'Euphoria (US)', type: 'series', status: 'watching' } });
+      const b = await call('/api/movies', { method: 'POST', cookie, body: { title: 'The Killing (US)', type: 'series', status: 'watching' } });
+      await call('/api/movies/' + b.d.id, { method: 'PATCH', cookie, body: { tvmazeId: 56346 } });
+      let rr; try { rr = await call('/api/series/refresh', { method: 'POST', cookie }); } finally { globalThis.fetch = realFetch; }
+      const all = (await call('/api/movies', { cookie })).d.items || [], A = all.find(x => x.id === a.d.id), B = all.find(x => x.id === b.d.id);
+      check('«Title (US)» is found on TVMaze by name + country, with poster', !!A && String(A.tvmazeId) === '28826' && A.posterUrl === 'https://static.tvmaze.com/e.jpg' && A.seasonEpisodes?.[1]?.aired === 2, JSON.stringify(A && [A.tvmazeId, A.posterUrl, A.seasonEpisodes]));
+      check('an empty wrong TVMaze match is replaced by the right show', !!B && String(B.tvmazeId) === '35' && B.seasonEpisodes?.[1]?.total === 2, JSON.stringify(B && [B.tvmazeId, B.seasonEpisodes]) + JSON.stringify(rr && rr.d));
+      for (const x of [A, B]) if (x) await call('/api/movies/' + x.id, { method: 'DELETE', cookie });
+    }
     // free reminder tied to a project, then delivered by the real cron → Telegram path
     check('reminder tied to an unknown project is refused', (await ext('/api/ext/reminders', { method: 'POST', token, body: { projectId: 'nope', title: 'x', date: today(), time: '10:00' } })).status === 400);
     const tz = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(Date.now() - 2 * 60e3));
