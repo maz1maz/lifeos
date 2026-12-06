@@ -1076,6 +1076,38 @@ async function main() {
     check('telegram Excel import replies with counts, the repeat finds only duplicates', /تراکنش تازه: ۲/.test(texts[0]) && /تراکنش تازه: ۰/.test(texts[1]), JSON.stringify(texts).slice(0, 400));
     check('telegram non-Excel document gets a «send Excel» hint', /فایل Excel/.test(texts[2] || ''), texts[2]);
   }
+  { // broker «پرتفوی» Excel (one row per holding) → holdings synced, on the site (preview + apply) and from Telegram
+    const XLSX = require('xlsx');
+    const head = ['نام نماد', 'تاریخ آخرین تراکنش و رویداد', 'تعداد دارایی', 'تعداد سهام جایزه', 'تعداد حق تقدم', 'ارزش فعلی', 'آخرین قیمت', 'درصد آخرین قیمت', ' قیمت پایانی', 'قیمت میانگین خرید در آخرین دوره با لحاظ کارمزد', 'توضیح نماد'];
+    const mk = rowsIn => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...rowsIn]), 'Sheet1'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+    const buf1 = mk([['پرتفتست', 14050904, 2847, 0, 0, 0, 701393, -0.88, 698342, 537448.479, 'صندوق تست'], ['پرتفدو', 14050902, 28000, 0, 0, 0, 11370, -2.37, 11434, 12923.322, 'نقره تست']]);
+    await call('/api/investments/tx', { method: 'POST', cookie, body: { assetType: 'stock', symbol: 'پرتفدو', type: 'buy', quantity: 100, price: 9000, currency: 'IRR', date: '2026-01-01' } });
+    await call('/api/investments/tx', { method: 'POST', cookie, body: { assetType: 'stock', symbol: 'پرتفسه', type: 'buy', quantity: 5, price: 1000, currency: 'IRR', date: '2026-01-01' } });
+    const pv = await call('/api/investments/import-portfolio', { method: 'POST', cookie, body: { fileBase64: buf1.toString('base64'), dryRun: true } });
+    const act = Object.fromEntries((pv.d.items || []).map(x => [x.symbol, x.action]));
+    check('portfolio file preview: new / update / missing, nothing saved', pv.status === 200 && act['پرتفتست'] === 'new' && act['پرتفدو'] === 'update' && pv.d.missing.some(x => x.symbol === 'پرتفسه'), JSON.stringify(pv.d).slice(0, 300));
+    const ap = await call('/api/investments/import-portfolio', { method: 'POST', cookie, body: { fileBase64: buf1.toString('base64'), closeMissing: true } });
+    const pf = (await call('/api/portfolio', { cookie })).d, H1 = (pf.items || []).find(x => x.symbol === 'پرتفتست'), H2 = (pf.items || []).find(x => x.symbol === 'پرتفدو'), H3 = (pf.items || []).find(x => x.symbol === 'پرتفسه');
+    check('portfolio file applied: counts, average and day price from the file', ap.status === 200 && H1 && H1.quantity === 2847 && Math.round(H1.avgCost) === 537448 && H1.currentPrice === 701393 && H2 && H2.quantity === 28000 && H2.currentPrice === 11370, JSON.stringify([H1, H2]).slice(0, 300));
+    check('portfolio file: a holding missing from the file is closed when asked', !H3 || H3.quantity === 0, JSON.stringify(H3));
+    const again = await call('/api/investments/import-portfolio', { method: 'POST', cookie, body: { fileBase64: buf1.toString('base64'), dryRun: true } });
+    check('portfolio file a second time → all unchanged', again.d.updated === 0 && again.d.unchanged === 2, JSON.stringify(again.d.items));
+    // Telegram: the same kind of file sent to the bot updates the portfolio and replies with a summary
+    const buf2 = mk([['پرتفتست', 14050905, 3000, 0, 0, 0, 702000, 0, 0, 540000, '']]);
+    await call('/api/me', { method: 'PATCH', cookie, body: { telegramUserId: '777005' } });
+    const sent = [], realFetch = globalThis.fetch; env.TELEGRAM_BOT_TOKEN = 'TEST';
+    globalThis.fetch = async (url, init) => {
+      const u = String(url);
+      if (u.includes('/getFile')) return new Response(JSON.stringify({ ok: true, result: { file_path: 'documents/p.xlsx' } }), { headers: { 'content-type': 'application/json' } });
+      if (u.includes('/file/botTEST/documents/p.xlsx')) return new Response(buf2);
+      if (u.includes('api.telegram.org')) { if (init && typeof init.body === 'string') sent.push(JSON.parse(init.body)); return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { headers: { 'content-type': 'application/json' } }); }
+      return new Response('{}', { status: 404 });
+    };
+    try { await worker.fetch(new Request('https://worker-smoke.local/api/telegram/webhook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ update_id: 990, message: { message_id: 1, date: 1, chat: { id: 777005, type: 'private' }, from: { id: 777005 }, document: { file_id: 'P1', file_name: 'Portfolio-export.xlsx', file_size: buf2.length } } }) }), env, { waitUntil() {} }); }
+    finally { globalThis.fetch = realFetch; delete env.TELEGRAM_BOT_TOKEN; await call('/api/me', { method: 'PATCH', cookie, body: { telegramUserId: null } }); }
+    const H4 = ((await call('/api/portfolio', { cookie })).d.items || []).find(x => x.symbol === 'پرتفتست'), txt = (sent[0] || {}).text || '';
+    check('telegram portfolio Excel updates holdings and replies with a summary', H4 && H4.quantity === 3000 && Math.round(H4.avgCost) === 540000 && /پرتفوی بورس به‌روز شد/.test(txt) && /پرتفدو/.test(txt) && /در فایل نبود/.test(txt), txt.slice(0, 300));
+  }
   { // TSE prices only during market hours (Sat–Wed 08:55–13:00 Tehran)
     {
       const { makeHelpers: mkL } = await require('./load-worker').loadWorkerModule(); const HL = mkL(env), ago = h => new Date(Date.now() - h * 3600e3).toISOString();

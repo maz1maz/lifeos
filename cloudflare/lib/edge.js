@@ -6,7 +6,7 @@ import * as XLSX from 'xlsx';
 async function importTelegramBankWorkbook(db, env, msg, H) {
   const chatId = msg.chat.id, file = msg.document;
   const name = String(file.file_name || '').trim();
-  if (!/\.xlsx?$/i.test(name)) return H.tgSend(chatId, 'برای ورود صورت‌حساب، فایل Excel با پسوند .xlsx یا .xls بفرست.');
+  if (!/\.xlsx?$/i.test(name)) return H.tgSend(chatId, 'برای ورود صورت‌حساب یا پرتفوی بورس، فایل Excel با پسوند .xlsx یا .xls بفرست.');
   if (Number(file.file_size) > 10 * 1024 * 1024) return H.tgSend(chatId, 'حجم فایل بیشتر از ۱۰ مگابایت است. فایل کوچک‌تری بفرست.');
   const user = db.users.find(u => u.telegramUserId === String(msg.from?.id));
   if (!user) return H.tgSend(chatId, 'این تلگرام به هیچ حسابی وصل نیست.\nاز تنظیمات LifeOS برای اتصال حساب کد بساز و با /start بفرست.');
@@ -22,6 +22,7 @@ async function importTelegramBankWorkbook(db, env, msg, H) {
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
     if (!sheet) throw new Error('برگه‌ای برای خواندن در فایل پیدا نشد.');
     const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' });
+    if (H.isPortfolioSheet(rows)) return importTelegramPortfolio(db, user, chatId, XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' }), msg.caption, H);
     const parsed = H.parseBankStatementRows(rows, 'IRR');
     if (!parsed.length) throw new Error('تراکنشی در فایل پیدا نشد.');
     // The account comes from the caption / the bank in the file, never silently from the SMS (بلو) default.
@@ -57,6 +58,19 @@ async function importTelegramBankWorkbook(db, env, msg, H) {
   } catch (e) {
     return H.tgSend(chatId, `فایل دریافت شد اما صورت‌حساب قابل ورود نبود: ${String(e?.message || 'خطای نامشخص').slice(0, 500)}`);
   }
+}
+
+// «پرتفوی» کارگزاری از تلگرام: همان یکی‌سازی سایت. نمادهای نبودِ در فایل فقط با کپشن «فروخته» / «بستن» صفر می‌شوند.
+async function importTelegramPortfolio(db, user, chatId, rows, caption, H) {
+  const closeMissing = /فروخته|بستن|صفر/.test(String(caption || ''));
+  const out = H.applyPortfolioSnapshot(db, user.id, H.parsePortfolioSheet(rows), { closeMissing });
+  await H.write(db);
+  const f = n => Math.round(n).toLocaleString('fa-IR');
+  const lines = out.items.map(x => (x.action === 'same' ? '▫️ ' : x.action === 'new' ? '🆕 ' : '🔄 ') + x.symbol + ': ' + f(x.quantity) + ' سهم · میانگین ' + f(x.avgPrice) + (x.action === 'update' ? ' (قبلاً ' + f(x.heldQty) + ')' : ''));
+  const value = out.items.reduce((n, x) => n + x.quantity * (x.lastPrice || x.avgPrice), 0);
+  let miss = '';
+  if (out.missing.length) miss = '\n\n' + (closeMissing ? '📤 فروخته‌شده ثبت شد: ' : '⚠️ در فایل نبود (دست نخورد؛ برای صفرکردن، فایل را با کپشن «فروخته» بفرست): ') + out.missing.map(x => x.symbol).join('، ');
+  return H.tgSend(chatId, `✅ پرتفوی بورس به‌روز شد.\n${f(out.updated)} نماد تغییر کرد · ${f(out.unchanged)} بدون تغییر\nارزش روز: ${f(value)} ریال\n\n${lines.join('\n')}${miss}`);
 }
 
 export function buildResponse(res) {

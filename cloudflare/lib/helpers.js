@@ -1195,6 +1195,52 @@ function learnedCategory(db,userId,title){let key=catKey(title);if(!key||catKeyG
       out.push({date,time,jdate:`${m[1]}/${m[2].padStart(2,'0')}/${m[3].padStart(2,'0')}`,side,symbol:sym,quantity:qty,price,ref:['broker',date,time,side,sym,qty,price].join('|')})}
     return out}
   // Several files (exports are capped, e.g. 100 orders each) are merged; an order present in two files counts once.
+  /* «پرتفوی» کارگزاری (Portfolio-export.xlsx: نام نماد، تعداد دارایی، میانگین خرید، آخرین قیمت…) — عکس لحظه‌ای دارایی‌ها، نه سفارش‌ها */
+  function isPortfolioSheet(rows){return (rows||[]).slice(0,10).some(r=>r.some(c=>/نام\s*نماد/.test(String(c)))&&r.some(c=>/تعداد\s*دارایی/.test(String(c))))}
+  function parsePortfolioSheet(rows){
+    const hi=(rows||[]).findIndex(r=>r.some(c=>/نام\s*نماد/.test(String(c)))&&r.some(c=>/تعداد\s*دارایی/.test(String(c))));
+    if(hi<0)throw new Error('ستون‌های «نام نماد» و «تعداد دارایی» پیدا نشد؛ فایل «پرتفوی» کارگزاری را بده.');
+    const h=rows[hi].map(c=>String(c).replace(/\s+/g,' ').trim()),col=re=>h.findIndex(c=>re.test(c));
+    const num=v=>{const n=Number(String(v==null?'':v).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,٬\s]/g,'').replace('٫','.'));return Number.isFinite(n)?n:0};
+    const cSym=col(/^نام نماد/),cQty=col(/^تعداد دارایی/),cBonus=col(/^تعداد سهام جایزه/),cLast=col(/^آخرین قیمت/),cClose=col(/^قیمت پایانی/),cDate=col(/^تاریخ آخرین/),cDesc=col(/^توضیح نماد/);
+    let cAvg=col(/^قیمت میانگین خرید در آخرین دوره با لحاظ کارمزد/);if(cAvg<0)cAvg=col(/^قیمت میانگین (کل )?خرید/);
+    const out=[];
+    for(const r of rows.slice(hi+1)){
+      const symbol=String(r[cSym]||'').replace(/[ي]/g,'ی').replace(/[ك]/g,'ک').trim();if(!symbol)continue;
+      const quantity=num(r[cQty])+(cBonus>=0?num(r[cBonus]):0);if(!(quantity>0))continue;
+      const avg=cAvg>=0?num(r[cAvg]):0,last=(cLast>=0?num(r[cLast]):0)||(cClose>=0?num(r[cClose]):0);
+      const ds=String(cDate>=0?r[cDate]:'').replace(/\D/g,'');let date=null;if(/^1[34]\d{6}$/.test(ds))date=jalaliToGregorianIso(+ds.slice(0,4),+ds.slice(4,6),+ds.slice(6,8));
+      out.push({symbol,quantity,avgPrice:Math.round(avg*1000)/1000,lastPrice:last,date,name:cDesc>=0?String(r[cDesc]||'').trim():''});
+    }
+    if(!out.length)throw new Error('نمادی با تعداد بیشتر از صفر در فایل نبود.');
+    return out;
+  }
+  /* دارایی‌های LifeOS را با فایل یکی می‌کند: نمادی که تعداد/میانگینش فرق دارد با یک خرید «از فایل پرتفوی» جایگزین می‌شود،
+     نماد یکسان دست نمی‌خورد (تاریخچه‌اش می‌ماند)، قیمت روز همه از فایل ثبت می‌شود. closeMissing: نمادِ نبودِ در فایل فروخته‌شده حساب می‌شود. */
+  function applyPortfolioSnapshot(db,userId,items,opt={}){
+    db.investmentTx??=[];db.assetPrices??=[];
+    const held=computeHoldings(db,userId),now=Date.now(),day=today(),res={items:[],missing:[]};let seq=now;
+    for(const it of items){
+      const h=held.find(x=>x.symbol===it.symbol),hq=h?h.quantity:0,ha=h?h.avgCost:0;
+      const same=h&&Math.abs(hq-it.quantity)<1e-6&&(!it.avgPrice||Math.abs(ha-it.avgPrice)<=Math.max(1,it.avgPrice*0.002));
+      const action=same?'same':!h||hq<=0?'new':'update';
+      res.items.push({symbol:it.symbol,name:it.name,quantity:it.quantity,avgPrice:it.avgPrice,lastPrice:it.lastPrice,heldQty:hq,heldAvg:Math.round(ha),action});
+      if(opt.dryRun)continue;
+      const assetType=(h&&h.assetType)||'stock';
+      if(action!=='same'&&it.avgPrice>0){
+        db.investmentTx=db.investmentTx.filter(x=>!(x.userId===userId&&x.symbol===it.symbol&&(x.type==='buy'||x.type==='sell')));
+        db.investmentTx.push({id:id(),userId,symbol:it.symbol,assetType,type:'buy',quantity:it.quantity,price:it.avgPrice,fee:0,amount:0,currency:'IRR',date:it.date||day,note:'از فایل پرتفوی کارگزاری',createdAt:seq++});
+      }
+      if(it.lastPrice>0){const row=db.assetPrices.find(p=>p.userId===userId&&p.symbol===it.symbol);if(row){row.price=it.lastPrice;row.currency='IRR';row.source='broker';row.updatedAt=now}else db.assetPrices.push({id:id(),userId,symbol:it.symbol,assetType,price:it.lastPrice,currency:'IRR',source:'broker',updatedAt:now})}
+    }
+    const inFile=new Set(items.map(x=>x.symbol));
+    for(const h of held)if(h.quantity>1e-9&&h.currency==='IRR'&&(h.assetType==='stock'||h.assetType==='gold')&&!inFile.has(h.symbol)){
+      res.missing.push({symbol:h.symbol,quantity:h.quantity,price:h.currentPrice});
+      if(!opt.dryRun&&opt.closeMissing)db.investmentTx.push({id:id(),userId,symbol:h.symbol,assetType:h.assetType,type:'sell',quantity:h.quantity,price:h.currentPrice||h.avgCost,fee:0,amount:0,currency:'IRR',date:day,note:'در فایل پرتفوی نبود (فروخته‌شده)',createdAt:seq++});
+    }
+    res.updated=res.items.filter(x=>x.action!=='same').length;res.unchanged=res.items.length-res.updated;
+    return res;
+  }
   function parseBrokerOrders(...sets){
     let out=[],seen=new Set();for(const rows of sets)for(const t of brokerOrderRows(rows))if(!seen.has(t.ref)){seen.add(t.ref);out.push(t)}
     out.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
@@ -1739,7 +1785,7 @@ function learnedCategory(db,userId,title){let key=catKey(title);if(!key||catKeyG
     jalaliToGregorianIso, jalaliDateLabel, parseCsvRows, findBankHeaderRow, bankColIndex, parseBankAmount, parseBankStatementRows,
     filterTransactions, csvEscape, advanceRecurringTransactions, enNum, addDaysIso, parsePersianAmount, extractAmountFromText, extractDateFromText, extractTimeFromText, parseLifeText, applyParsedActions, normTitle, applySeriesAction, parseBingersLibrary, parseBingersWatches, fetchTvMazeNextEpisode, mapConcurrent, aiComplete, aiExtractActions, pearson, correlationLabel, seasonStatsFromEpisodes, seasonTotAired, fetchTvMazeShowFull, progressFromShow, ensureSeriesTvMazeData, clampEpisodeAgainstSeason,
     officeDayWarning, IRAN_WEEK_NOTE, parseSleepHours, isExpenseTx, isPassThroughTitle, suggestCategoryKeyword, catKey, catKeyGeneric, learnedCategory, isIncomeTx, stripBalanceNotes, stripRefNumbers, matchBankStatementItems, ensureStatementReminder, betRollup, betAutoStart, betLatest, betDaysOf, normalizeCategoryName, categorizeTransaction, decodeXmlEntities, extractTag, extractAttr, parseFeed, isMostlyLatin, textSimilarityScore, syncOneNewsSource, syncAllNewsSources, pruneNews, newsRead, newsWrite, migrateNewsOut, periodRange, computeGoalProgress, nextAnnualOccurrence, rapidApiGet, apiFootballFetch, FREE_LEAGUES, ESPN_LEAGUE_IDS, fetchEspnScoreboard, fetchTheSportsDb, fetchFreeLeagueDay, mapEspnEvent, mapTheSportsDbEvent, fetchVarzesh3Livescore, mapEspnStandings, mapTsdbStandings, fetchVarzesh3LeaguePage, parseVarzesh3Standings, fetchFreeLeagueStandings, fetchFreeLeagueRange, cachedLeagueRange, settleStaleLive, withAiNote, xbetGet, sofaGet, assetCurrency, fetchCryptoPriceUsd, fetchStockPriceUsd, fetchUsStocksQuote,
-    discoverFeed, extractArticle, parseBrokerOrders,recordDailyClose,fixDepositTransfers,translateToFa, fetchTsePrice, refreshTsePrices, tseMarketOpen, refreshAllCryptoPrices, cryptoTick, computeHoldings, portfolioTotals, evaluateAlerts, checkRateLimit, clearRateLimit, clientIp, hashPin, genLinkCode, tgApi, tgSend, tgSendDocument, redactForBackup, userSnapshot, backupDbToTelegram, buildProjectsWeekly, funCheck, funMonth, isAdmin, adminOverview, studentMoney, courseDues, projectDues, courseSessions, buildCoursesMonthly, feeRemindersDue, sendFeeReminders, vocabRead, tutorLogRead, tutorLogWrite, vocabWrite, vocabSummary, wordOfDay, hardWord, tgSendHardWord, vocabLearn, vocabStar, handleTelegramMessage, tgCheckReports, refreshSeriesEpisodes, COLS, colOf, cleanItem, shopList, shopAdd, lifeDueLines, checkReminderNotifications, handleTelegramCallback, reminderAct, sendWebPush, vapidKeys, notifyUser, fetchTehranWeatherBrief, buildMorningBrief, buildMonthlyReport, buildWeeklyReport, monthStats, recurringList, nextRecurDate, jParts, buildEveningReport, tehranHourNow, refreshPricesAndAlerts,
+    discoverFeed, extractArticle, parseBrokerOrders,isPortfolioSheet,parsePortfolioSheet,applyPortfolioSnapshot,recordDailyClose,fixDepositTransfers,translateToFa, fetchTsePrice, refreshTsePrices, tseMarketOpen, refreshAllCryptoPrices, cryptoTick, computeHoldings, portfolioTotals, evaluateAlerts, checkRateLimit, clearRateLimit, clientIp, hashPin, genLinkCode, tgApi, tgSend, tgSendDocument, redactForBackup, userSnapshot, backupDbToTelegram, buildProjectsWeekly, funCheck, funMonth, isAdmin, adminOverview, studentMoney, courseDues, projectDues, courseSessions, buildCoursesMonthly, feeRemindersDue, sendFeeReminders, vocabRead, tutorLogRead, tutorLogWrite, vocabWrite, vocabSummary, wordOfDay, hardWord, tgSendHardWord, vocabLearn, vocabStar, handleTelegramMessage, tgCheckReports, refreshSeriesEpisodes, COLS, colOf, cleanItem, shopList, shopAdd, lifeDueLines, checkReminderNotifications, handleTelegramCallback, reminderAct, sendWebPush, vapidKeys, notifyUser, fetchTehranWeatherBrief, buildMorningBrief, buildMonthlyReport, buildWeeklyReport, monthStats, recurringList, nextRecurDate, jParts, buildEveningReport, tehranHourNow, refreshPricesAndAlerts,
     googleCalendarConfigured, googleCalendarStateCookie, googleCalendarErrorMessage, googleCalendarAuthUrl, exchangeGoogleCalendarCode, googleCalendarAccount, syncGoogleCalendar, calendarFeed, syncAllGoogleCalendars, GOOGLE_CALENDAR_SCOPES,
     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, GOOGLE_CALENDAR_REDIRECT_URI, API_FOOTBALL_KEY, TMDB_API_KEY, TELEGRAM_BOT_TOKEN,
     SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REDIRECT_URI, YOUTUBE_REDIRECT_URI, AI_PROVIDER_API_KEY: AI_PROVIDER_API_KEY || (env.AI ? 'workers-ai' : ''), AI_MODEL, RAPIDAPI_KEY, STOCK_API_KEY };
