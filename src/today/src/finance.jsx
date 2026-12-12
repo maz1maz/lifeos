@@ -301,6 +301,41 @@ function PortfolioImport({ onDone }) {
   </form>
 }
 
+// Broker «پرتفوی» export (Portfolio-export.xlsx: one row per holding with count, average buy and last price):
+// every symbol whose count/average differs is replaced by one buy, unchanged ones keep their history, prices come from the file.
+function SnapshotImport({ onDone }) {
+  const [file, setFile] = useState(null), [pv, setPv] = useState(null), [close, setClose] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
+  const send = (fileBase64, dryRun) => api('/api/investments/import-portfolio', { method: 'POST', body: JSON.stringify({ fileBase64, dryRun, closeMissing: close }) })
+  const pick = async (e) => {
+    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
+    setBusy(true); setMsg('در حال خواندن فایل…'); setPv(null)
+    try {
+      const buf = new Uint8Array(await f.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
+      const b64 = btoa(bin); setFile(b64); setPv(await send(b64, true)); setMsg('')
+    } catch (x) { setMsg(x.message) }
+    setBusy(false)
+  }
+  const run = async () => {
+    setBusy(true)
+    try { const r = await send(file, false); setMsg(`پرتفوی به‌روز شد: ${fa(r.updated)} نماد تغییر کرد · ${fa(r.unchanged)} بدون تغییر${close && r.missing.length ? ` · ${fa(r.missing.length)} نماد فروخته ثبت شد` : ''}.`); setPv(null); setFile(null); onDone() }
+    catch (x) { setMsg(x.message) }
+    setBusy(false)
+  }
+  const tag = { same: 'بدون تغییر', new: 'تازه', update: 'به‌روز' }
+  return <div className="fn-form fn-import">
+    <label className="fn-file">📊 فایل «پرتفوی» کارگزاری (Excel) — تعداد، میانگین خرید و قیمت روز هر نماد<input type="file" accept=".xlsx,.xls" onChange={pick} hidden disabled={busy} /></label>
+    {pv ? <>
+      <table className="fn-imp-t"><thead><tr><th>نماد</th><th>تعداد</th><th>میانگین خرید</th><th>قیمت روز</th><th>الان در LifeOS</th><th>وضعیت</th></tr></thead><tbody>
+        {pv.items.map((x) => <tr key={x.symbol}><td title={x.name}>{x.symbol}</td><td>{fa(x.quantity)}</td><td>{fa(Math.round(x.avgPrice))}</td><td>{fa(x.lastPrice)}</td><td>{x.heldQty ? <>{fa(x.heldQty)}<br /><small>{fa(x.heldAvg)}</small></> : '—'}</td><td>{tag[x.action]}</td></tr>)}
+      </tbody></table>
+      {pv.missing.length ? <button type="button" className={`fn-toggle${close ? ' on' : ''}`} role="switch" aria-checked={close} onClick={() => setClose((v) => !v)}><span className={`plnr-switch${close ? ' on' : ''}`} aria-hidden="true"><i /></span><span>{`در فایل نیست، فروخته ثبت شود: ${pv.missing.map((x) => x.symbol).join('، ')}`}</span></button> : null}
+      <p className="fn-note">نمادِ «به‌روز» یا «تازه» با یک خرید به همان تعداد و میانگین جایگزین می‌شود؛ «بدون تغییر» دست نمی‌خورد. همین فایل را در تلگرام هم می‌توانی بفرستی.</p>
+      <button type="button" className="fn-save" disabled={busy} onClick={run}>{busy ? '…' : `به‌روزرسانی ${fa(pv.items.length)} نماد`}</button>
+    </> : null}
+    {msg ? <p className="fn-note" role="status">{msg}</p> : null}
+  </div>
+}
+
 // Broker order history (Excel/CSV «تاریخچه سفارشات» from easytrader / Mofid): every filled buy/sell with its real date.
 // When the file starts after shares were already bought (a sell bigger than the buys before it), those shares are
 // asked for as «موجودی قبل از فایل» (count + average price) so the holding and the realized profit come out right.
@@ -1065,7 +1100,7 @@ export function FinanceReact({ Nav }) {
         {tab === 'invest' ? (
           <div className="fn-invest">
             <section className="fn-glass fn-list">
-              <div className="fn-head"><h2>سبد سرمایه</h2><Drawer label="وارد کردن پرتفوی" title="وارد کردن پرتفوی بورس"><BrokerImport onDone={load} /><p className="fn-note fn-or">یا پرتفوی فعلی را دستی بنویس:</p><PortfolioImport onDone={load} /></Drawer><Drawer label="خرید / فروش" title="تراکنش سرمایه‌گذاری">
+              <div className="fn-head"><h2>سبد سرمایه</h2><Drawer label="وارد کردن پرتفوی" title="وارد کردن پرتفوی بورس"><SnapshotImport onDone={load} /><p className="fn-note fn-or">یا تاریخچهٔ سفارش‌ها:</p><BrokerImport onDone={load} /><p className="fn-note fn-or">یا پرتفوی فعلی را دستی بنویس:</p><PortfolioImport onDone={load} /></Drawer><Drawer label="خرید / فروش" title="تراکنش سرمایه‌گذاری">
 <form className="fn-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const body = { assetType: holdAssetType, type: f.get('type'), quantity: Number(f.get('quantity')), fee: Number(f.get('fee') || 0), date: f.get('date'), note: f.get('note'), ...(f.get('currency') ? { currency: f.get('currency') } : {}) }; if (!face) { body.symbol = f.get('symbol'); body.price = Number(f.get('price')) } send('/api/investments/tx', body, 'تراکنش سرمایه‌گذاری ثبت شد.'); e.currentTarget.reset() }}>
                 <div>
                   <select value={holdAssetType} onChange={(e) => setHoldAssetType(e.target.value)}>

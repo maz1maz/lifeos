@@ -1076,6 +1076,38 @@ async function main() {
     check('telegram Excel import replies with counts, the repeat finds only duplicates', /تراکنش تازه: ۲/.test(texts[0]) && /تراکنش تازه: ۰/.test(texts[1]), JSON.stringify(texts).slice(0, 400));
     check('telegram non-Excel document gets a «send Excel» hint', /فایل Excel/.test(texts[2] || ''), texts[2]);
   }
+  { // broker «پرتفوی» Excel (one row per holding) → holdings synced, on the site (preview + apply) and from Telegram
+    const XLSX = require('xlsx');
+    const head = ['نام نماد', 'تاریخ آخرین تراکنش و رویداد', 'تعداد دارایی', 'تعداد سهام جایزه', 'تعداد حق تقدم', 'ارزش فعلی', 'آخرین قیمت', 'درصد آخرین قیمت', ' قیمت پایانی', 'قیمت میانگین خرید در آخرین دوره با لحاظ کارمزد', 'توضیح نماد'];
+    const mk = rowsIn => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...rowsIn]), 'Sheet1'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+    const buf1 = mk([['پرتفتست', 14050904, 2847, 0, 0, 0, 701393, -0.88, 698342, 537448.479, 'صندوق تست'], ['پرتفدو', 14050902, 28000, 0, 0, 0, 11370, -2.37, 11434, 12923.322, 'نقره تست']]);
+    await call('/api/investments/tx', { method: 'POST', cookie, body: { assetType: 'stock', symbol: 'پرتفدو', type: 'buy', quantity: 100, price: 9000, currency: 'IRR', date: '2026-01-01' } });
+    await call('/api/investments/tx', { method: 'POST', cookie, body: { assetType: 'stock', symbol: 'پرتفسه', type: 'buy', quantity: 5, price: 1000, currency: 'IRR', date: '2026-01-01' } });
+    const pv = await call('/api/investments/import-portfolio', { method: 'POST', cookie, body: { fileBase64: buf1.toString('base64'), dryRun: true } });
+    const act = Object.fromEntries((pv.d.items || []).map(x => [x.symbol, x.action]));
+    check('portfolio file preview: new / update / missing, nothing saved', pv.status === 200 && act['پرتفتست'] === 'new' && act['پرتفدو'] === 'update' && pv.d.missing.some(x => x.symbol === 'پرتفسه'), JSON.stringify(pv.d).slice(0, 300));
+    const ap = await call('/api/investments/import-portfolio', { method: 'POST', cookie, body: { fileBase64: buf1.toString('base64'), closeMissing: true } });
+    const pf = (await call('/api/portfolio', { cookie })).d, H1 = (pf.items || []).find(x => x.symbol === 'پرتفتست'), H2 = (pf.items || []).find(x => x.symbol === 'پرتفدو'), H3 = (pf.items || []).find(x => x.symbol === 'پرتفسه');
+    check('portfolio file applied: counts, average and day price from the file', ap.status === 200 && H1 && H1.quantity === 2847 && Math.round(H1.avgCost) === 537448 && H1.currentPrice === 701393 && H2 && H2.quantity === 28000 && H2.currentPrice === 11370, JSON.stringify([H1, H2]).slice(0, 300));
+    check('portfolio file: a holding missing from the file is closed when asked', !H3 || H3.quantity === 0, JSON.stringify(H3));
+    const again = await call('/api/investments/import-portfolio', { method: 'POST', cookie, body: { fileBase64: buf1.toString('base64'), dryRun: true } });
+    check('portfolio file a second time → all unchanged', again.d.updated === 0 && again.d.unchanged === 2, JSON.stringify(again.d.items));
+    // Telegram: the same kind of file sent to the bot updates the portfolio and replies with a summary
+    const buf2 = mk([['پرتفتست', 14050905, 3000, 0, 0, 0, 702000, 0, 0, 540000, '']]);
+    await call('/api/me', { method: 'PATCH', cookie, body: { telegramUserId: '777005' } });
+    const sent = [], realFetch = globalThis.fetch; env.TELEGRAM_BOT_TOKEN = 'TEST';
+    globalThis.fetch = async (url, init) => {
+      const u = String(url);
+      if (u.includes('/getFile')) return new Response(JSON.stringify({ ok: true, result: { file_path: 'documents/p.xlsx' } }), { headers: { 'content-type': 'application/json' } });
+      if (u.includes('/file/botTEST/documents/p.xlsx')) return new Response(buf2);
+      if (u.includes('api.telegram.org')) { if (init && typeof init.body === 'string') sent.push(JSON.parse(init.body)); return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { headers: { 'content-type': 'application/json' } }); }
+      return new Response('{}', { status: 404 });
+    };
+    try { await worker.fetch(new Request('https://worker-smoke.local/api/telegram/webhook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ update_id: 990, message: { message_id: 1, date: 1, chat: { id: 777005, type: 'private' }, from: { id: 777005 }, document: { file_id: 'P1', file_name: 'Portfolio-export.xlsx', file_size: buf2.length } } }) }), env, { waitUntil() {} }); }
+    finally { globalThis.fetch = realFetch; delete env.TELEGRAM_BOT_TOKEN; await call('/api/me', { method: 'PATCH', cookie, body: { telegramUserId: null } }); }
+    const H4 = ((await call('/api/portfolio', { cookie })).d.items || []).find(x => x.symbol === 'پرتفتست'), txt = (sent[0] || {}).text || '';
+    check('telegram portfolio Excel updates holdings and replies with a summary', H4 && H4.quantity === 3000 && Math.round(H4.avgCost) === 540000 && /پرتفوی بورس به‌روز شد/.test(txt) && /پرتفدو/.test(txt) && /در فایل نبود/.test(txt), txt.slice(0, 300));
+  }
   { // TSE prices only during market hours (Sat–Wed 08:55–13:00 Tehran)
     {
       const { makeHelpers: mkL } = await require('./load-worker').loadWorkerModule(); const HL = mkL(env), ago = h => new Date(Date.now() - h * 3600e3).toISOString();
@@ -1545,6 +1577,62 @@ async function main() {
       check('crypto cron sends a Telegram alert on a big 24h move', !!msg && msg.chat_id === '777003' && /📈/.test(msg.text) && /\$1,000/.test(msg.text), JSON.stringify(sent.map(m => m.text)).slice(0, 300));
       check('crypto alert reports when it last fired', !!(await call('/api/crypto/alert', { cookie })).d.lastAlertAt);
       await call('/api/me', { method: 'PATCH', cookie, body: { telegramUserId: null } });
+    }
+    {
+      // series: the cron re-reads TVMaze so newly aired episodes show up (the stats used to stay frozen at add time)
+      const realFetch = globalThis.fetch, day = n => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
+      let future = 7;
+      const eps = () => [1, 2, 3, 4].map(n => ({ season: 1, number: n, airdate: n <= 2 ? day(-10) : day(n === 3 ? future : 30) }));
+      const sent = []; env.TELEGRAM_BOT_TOKEN = 'TEST';
+      await call('/api/me', { method: 'PATCH', cookie, body: { telegramUserId: '777004' } });
+      globalThis.fetch = async (url, init) => {
+        if (String(url).includes('api.telegram.org')) { if (typeof init.body === 'string') sent.push(JSON.parse(init.body)); return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { headers: { 'content-type': 'application/json' } }); }
+        return String(url).includes('api.tvmaze.com/shows/9901') ? new Response(JSON.stringify({ id: 9901, name: 'Cron Show', status: 'Running', _embedded: { episodes: eps() } }), { headers: { 'content-type': 'application/json' } }) : new Response('{}', { status: 404 });
+      };
+      let sid, manual;
+      try {
+        const add = await call('/api/movies/from-tvmaze', { method: 'POST', cookie, body: { tvmazeId: 9901, status: 'watching', currentSeason: 1, currentEpisode: 2 } });
+        sid = add.d.id;
+        check('series added with 2 aired of 4', add.status === 201 && add.d.seasonEpisodes[1].aired === 2, JSON.stringify(add.d.seasonEpisodes));
+        future = -1; // episode 3 has aired since
+        const waits = []; await worker.scheduled({ cron: '*/5 * * * *', scheduledTime: Date.now() }, env, { waitUntil: p => waits.push(p) }); await Promise.allSettled(waits);
+        future = -2; manual = await call('/api/series/refresh', { method: 'POST', cookie });
+        await worker.fetch(new Request('https://worker-smoke.local/api/telegram/webhook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ update_id: 9901, callback_query: { id: 'qs', from: { id: 777004 }, data: 'sw:' + sid, message: { message_id: 7, chat: { id: 777004 }, text: 'x' } } }) }), env, { waitUntil() {} });
+        const off = await call('/api/me', { method: 'PATCH', cookie, body: { tgSeriesOn: false } }), meOff = (await call('/api/me', { cookie })).d.user;
+        check('series Telegram alerts can be switched off', off.status === 200 && meOff.tgSeriesOn === false, JSON.stringify(meOff && meOff.tgSeriesOn));
+        await call('/api/me', { method: 'PATCH', cookie, body: { tgSeriesOn: true } });
+      } finally { globalThis.fetch = realFetch; delete env.TELEGRAM_BOT_TOKEN; await call('/api/me', { method: 'PATCH', cookie, body: { telegramUserId: null } }); }
+      const tg = sent.find(m => /Cron Show/.test(m.text || ''));
+      check('cron sends Telegram on a newly aired episode', !!tg && tg.chat_id === '777004' && /یک قسمت تازه/.test(tg.text), JSON.stringify(sent.map(m => m.text)).slice(0, 300));
+      check('new-episode alert carries a «دیدم» button', !!tg && tg.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data === 'sw:' + sid, JSON.stringify(tg && tg.reply_markup));
+      const ans = sent.find(m => m.callback_query_id === 'qs');
+      check('«دیدم» button answers with the recorded episode', !!ans && /قسمت ۳/.test(ans.text), JSON.stringify(ans));
+      check('manual series refresh endpoint refreshes now', manual.status === 200 && manual.d.refreshed >= 1, JSON.stringify(manual.d));
+      const row = (await call('/api/movies', { cookie })).d.items?.find?.(x => x.id === sid) || ((await call('/api/movies', { cookie })).d || []).find?.(x => x.id === sid);
+      check('cron refreshes aired episodes; «دیدم» moves to the new one', !!row && row.seasonEpisodes[1].aired === 3 && row.airedInSeason === 3 && row.currentEpisode === 3 && row.tvRefreshedAt > 0, JSON.stringify(row && [row.seasonEpisodes, row.airedInSeason]));
+      await call('/api/movies/' + sid, { method: 'DELETE', cookie });
+    }
+    {
+      // «Euphoria (US)» without a TVMaze id, and «The Killing (US)» stuck on an empty wrong match → found by name + country, poster filled
+      const realFetch = globalThis.fetch, J = o => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json' } });
+      const ep = [{ season: 1, number: 1, airdate: '2020-01-01' }, { season: 1, number: 2, airdate: '2020-01-08' }];
+      globalThis.fetch = async url => {
+        const u = String(url);
+        if (u.includes('/search/shows?q=Euphoria')) return J([{ show: { id: 28827, name: 'Euphoria', premiered: '2012-11-30', network: { country: { code: 'IL' } } } }, { show: { id: 28826, name: 'Euphoria', premiered: '2019-06-16', network: { country: { code: 'US' } } } }]);
+        if (u.includes('/search/shows?q=The%20Killing')) return J([{ show: { id: 35, name: 'The Killing', premiered: '2011-04-03', network: { country: { code: 'US' } } } }]);
+        if (u.includes('/shows/28826?')) return J({ id: 28826, name: 'Euphoria', status: 'Running', image: { medium: 'https://static.tvmaze.com/e.jpg' }, _embedded: { episodes: ep } });
+        if (u.includes('/shows/35?')) return J({ id: 35, name: 'The Killing', status: 'Ended', image: { medium: 'https://static.tvmaze.com/k.jpg' }, _embedded: { episodes: ep } });
+        if (u.includes('/shows/56346?')) return J({ id: 56346, name: 'The Killing', status: 'In Development', _embedded: { episodes: [] } });
+        return new Response('{}', { status: 404 });
+      };
+      const a = await call('/api/movies', { method: 'POST', cookie, body: { title: 'Euphoria (US)', type: 'series', status: 'watching' } });
+      const b = await call('/api/movies', { method: 'POST', cookie, body: { title: 'The Killing (US)', type: 'series', status: 'watching' } });
+      await call('/api/movies/' + b.d.id, { method: 'PATCH', cookie, body: { tvmazeId: 56346 } });
+      let rr; try { rr = await call('/api/series/refresh', { method: 'POST', cookie }); } finally { globalThis.fetch = realFetch; }
+      const all = (await call('/api/movies', { cookie })).d.items || [], A = all.find(x => x.id === a.d.id), B = all.find(x => x.id === b.d.id);
+      check('«Title (US)» is found on TVMaze by name + country, with poster', !!A && String(A.tvmazeId) === '28826' && A.posterUrl === 'https://static.tvmaze.com/e.jpg' && A.seasonEpisodes?.[1]?.aired === 2, JSON.stringify(A && [A.tvmazeId, A.posterUrl, A.seasonEpisodes]));
+      check('an empty wrong TVMaze match is replaced by the right show', !!B && String(B.tvmazeId) === '35' && B.seasonEpisodes?.[1]?.total === 2, JSON.stringify(B && [B.tvmazeId, B.seasonEpisodes]) + JSON.stringify(rr && rr.d));
+      for (const x of [A, B]) if (x) await call('/api/movies/' + x.id, { method: 'DELETE', cookie });
     }
     // free reminder tied to a project, then delivered by the real cron → Telegram path
     check('reminder tied to an unknown project is refused', (await ext('/api/ext/reminders', { method: 'POST', token, body: { projectId: 'nope', title: 'x', date: today(), time: '10:00' } })).status === 400);

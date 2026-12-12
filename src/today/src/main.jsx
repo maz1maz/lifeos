@@ -1704,6 +1704,8 @@ function NotifyCard() {
   }, []);
   const tgOn = me ? me.tgRemindersOn !== false : true;
   const toggleTg = async () => { const v = !tgOn; setMe(m => ({ ...m, tgRemindersOn: v })); try { await api('/api/me', { method: 'PATCH', body: JSON.stringify({ tgRemindersOn: v }) }); } catch (e) { setMsg(e.message); } };
+  const tvOn = me ? me.tgSeriesOn !== false : true;
+  const toggleTv = async () => { const v = !tvOn; setMe(m => ({ ...m, tgSeriesOn: v })); try { await api('/api/me', { method: 'PATCH', body: JSON.stringify({ tgSeriesOn: v }) }); } catch (e) { setMsg(e.message); } };
   const b64ToU8 = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
   const enable = async () => {
     setBusy(true); setMsg('');
@@ -1728,6 +1730,10 @@ function NotifyCard() {
     <article>
       <div><b>تلگرام — سر ساعت هر یادآوری</b><small>با دکمه‌های «✓ انجام شد»، «⏰ ۱۵ دقیقه بعد» و «📅 فردا»؛ هشدار زودتر را در فرم هر یادآوری انتخاب کن. {me && !me.telegramUserId ? '— اول بات تلگرام را وصل کن.' : ''}</small></div>
       <button type="button" className={`plnr-switch ${tgOn ? 'on' : ''}`} role="switch" aria-label="ارسال به تلگرام" aria-checked={tgOn} onClick={toggleTg}><i /></button>
+    </article>
+    <article>
+      <div><b>تلگرام — قسمت تازهٔ سریال‌ها</b><small>وقتی قسمت تازهٔ سریالی که می‌بینی پخش شد، با دکمهٔ «✓ دیدم» خبر می‌دهد.</small></div>
+      <button type="button" className={`plnr-switch ${tvOn ? 'on' : ''}`} role="switch" aria-label="خبر قسمت تازهٔ سریال در تلگرام" aria-checked={tvOn} onClick={toggleTv}><i /></button>
     </article>
     <article>
       <div><b>اعلان روی همین دستگاه</b><small>{!supported ? (ios && !standalone ? 'در آیفون اول سایت را «Add to Home Screen» کن و از همان آیکن باز کن.' : 'این مرورگر اعلان وب را پشتیبانی نمی‌کند.') : perm === 'denied' ? 'اجازهٔ اعلان در مرورگر بسته است؛ از تنظیمات سایت در مرورگر بازش کن.' : subscribed ? 'فعال است ✓ — یادآوری‌ها مثل پیام برنامه‌ها روی صفحه می‌آیند، حتی وقتی سایت بسته است.' : 'یادآوری‌ها مثل پیام برنامه‌ها روی گوشی یا کامپیوتر می‌آیند، حتی بدون تلگرام.'}</small></div>

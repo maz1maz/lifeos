@@ -482,8 +482,19 @@ function betRollup(all,month){let items=[],prev=null,st={month:month||null,days:
     const cap = aired>0 ? aired : 0;
     return {total, aired, cap, displayTotal: total||aired||0};
   }
+  /* «Monster (2022)» / «Euphoria (US)» (عنوان‌های Bingers): بدون پرانتز جستجو کن و با سال/کشور درست را بردار */
+  async function findTvMazeShow(title){
+    const m=String(title||'').trim().match(/^(.*?)\s*\((\d{4}|US|UK|AU|CA|NZ|IE)\)\s*$/i),base=m?m[1]:String(title||'').trim(),tag=m?m[2].toUpperCase():'';
+    if(!base)return null;
+    const r=await fetch('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(base));if(!r.ok)return null;
+    const list=(await r.json()).map(x=>x.show).filter(Boolean),norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g,'');
+    const cc=x=>((x.network&&x.network.country)||(x.webChannel&&x.webChannel.country)||{}).code||'';
+    const ok=x=>!tag||(/^\d{4}$/.test(tag)?String(x.premiered||'').startsWith(tag):cc(x)===(tag==='UK'?'GB':tag));
+    return list.find(x=>norm(x.name)===norm(base)&&ok(x))||(!tag&&list.find(x=>norm(x.name)===norm(base)))||null;
+  }
   async function fetchTvMazeShowFull(tvmazeId, name){
     let show=null;
+    if(!tvmazeId && name && /\((\d{4}|US|UK|AU|CA|NZ|IE)\)\s*$/i.test(name)){const f=await findTvMazeShow(name);if(f)tvmazeId=f.id}
     if(tvmazeId){
       let r=await fetch('https://api.tvmaze.com/shows/'+encodeURIComponent(tvmazeId)+'?embed=episodes');
       if(r.ok) show=await r.json();
@@ -547,6 +558,53 @@ function betRollup(all,month){let items=[],prev=null,st={month:month||null,days:
       }
     }catch(e){}
     return row;
+  }
+  /* cron: آمار قسمت‌های پخش‌شده فقط موقع افزودن سریال از TVMaze گرفته می‌شد و دیگر هرگز تازه نمی‌شد
+     (برای همین «منتظر قسمت بعد» می‌ماند). هر تیک چند سریالِ در حال دیدن/در صف را که آمارشان کهنه است تازه می‌کند. */
+  async function refreshSeriesEpisodes(db, opt={}){
+    const limit=opt.limit||8, now=Date.now(), H6=6*3600e3, D7=7*86400e3;
+    const airedFrom=(r)=>{const cur=Number(r.currentSeason)||1,by=r.seasonEpisodes||{};return Object.keys(by).reduce((n,k)=>Number(k)>=cur?n+(Number(by[k]&&by[k].aired)||0):n,0)};
+    const due=(db.movies||[]).filter(x=>x.type==='series'&&(x.status==='watching'||x.status==='watchlist')&&(x.tvmazeId||x.title))
+      .filter(x=>opt.userId?x.userId===opt.userId:true)
+      .filter(x=>opt.force||now-(Number(x.tvRefreshedAt)||0)>(/ended/i.test(x.showStatus||'')?D7:H6))
+      .sort((a,b)=>((a.status==='watching')===(b.status==='watching')?0:a.status==='watching'?-1:1)||(Number(a.tvRefreshedAt)||0)-(Number(b.tvRefreshedAt)||0)).slice(0,limit);
+    let changed=false, refreshed=0; const news=new Map();
+    for(const r of due){
+      r.tvRefreshedAt=now; changed=true;
+      try{
+        let show=await fetchTvMazeShowFull(r.tvmazeId, r.tvmazeId?null:r.title);
+        /* وصل به سریال اشتباه (بدون هیچ قسمتی، مثل «In Development») → از روی عنوان دوباره پیدا کن */
+        if(r.tvmazeId&&/\((\d{4}|US|UK|AU|CA|NZ|IE)\)\s*$/i.test(r.title||'')&&!(show&&show._embedded&&(show._embedded.episodes||[]).length)){const f=await findTvMazeShow(r.title);if(f&&String(f.id)!==String(r.tvmazeId)){const alt=await fetchTvMazeShowFull(f.id,null);if(alt&&alt._embedded&&(alt._embedded.episodes||[]).length){show=alt;r.tvmazeId=alt.id}}}
+        if(!show||!show._embedded)continue;
+        if(!r.tvmazeId)r.tvmazeId=show.id;
+        if(!r.posterUrl&&show.image)r.posterUrl=show.image.medium||show.image.original||null;
+        if(!r.network)r.network=(show.network&&show.network.name)||(show.webChannel&&show.webChannel.name)||'';
+        if(r.tmdbRating==null&&show.rating&&show.rating.average!=null)r.tmdbRating=show.rating.average;
+        if(!r.tvmazeId)r.tvmazeId=show.id;
+        const before=airedFrom(r), hadStats=!!(r.seasonEpisodes&&Object.keys(r.seasonEpisodes).length);
+        const prog=progressFromShow(show, Number(r.currentSeason)||1, null);
+        if(prog.bySeason&&Object.keys(prog.bySeason).length)r.seasonEpisodes=prog.bySeason;
+        if(show.status)r.showStatus=show.status;
+        if(r.status==='watching'&&r.currentSeason!=null){const st=seasonTotAired(r.seasonEpisodes||{}, Number(r.currentSeason)||1);if(st.displayTotal)r.totalEpisodes=st.displayTotal;r.airedInSeason=st.aired}
+        refreshed++;
+        const gained=airedFrom(r)-before;
+        if(opt.notify&&hadStats&&r.status==='watching'&&gained>0){const L=news.get(r.userId)||[];L.push({id:r.id,title:r.title,line:'🎬 '+r.title+' — '+(gained===1?'یک قسمت تازه':gained.toLocaleString('fa-IR')+' قسمت تازه')+' پخش شد'});news.set(r.userId,L)}
+      }catch(e){}
+    }
+    for(const [uid,lines] of news){
+      const user=(db.users||[]).find(u=>u.id===uid);
+      if(user&&user.telegramUserId&&TELEGRAM_BOT_TOKEN&&user.tgSeriesOn!==false){try{await tgSend(user.telegramUserId,'📺 قسمت تازهٔ سریال‌هایت\n\n'+lines.map(x=>x.line).join('\n'),{reply_markup:{inline_keyboard:lines.slice(0,8).map(x=>[{text:'✓ دیدم — '+String(x.title).slice(0,40),callback_data:'sw:'+x.id}])}})}catch(e){}}
+    }
+    return opt.userId?{changed,refreshed}:changed;
+  }
+  function seriesWatchNext(r){
+    const by=r.seasonEpisodes||{},cur=Number(r.currentSeason)||1,ep0=Number(r.currentEpisode)||0;
+    const aired=Number((by[cur]||{}).aired)||Number(r.airedInSeason)||0,nextAired=Number((by[cur+1]||{}).aired)||0;
+    let s=cur,e=ep0+1;
+    if(r.status==='watchlist'){s=1;e=1}else if(ep0>=aired){if(nextAired>0){s=cur+1;e=1}else return null}
+    r.currentSeason=s;r.currentEpisode=e;r.status='watching';r.lastTouchedAt=Date.now();
+    const st=seasonTotAired(by,s);if(st.displayTotal)r.totalEpisodes=st.displayTotal;r.airedInSeason=st.aired;
+    return {season:s,episode:e};
   }
   function clampEpisodeAgainstSeason(row, season, episode){
     season=Number(season)||1;
@@ -1154,6 +1212,52 @@ function learnedCategory(db,userId,title){let key=catKey(title);if(!key||catKeyG
       out.push({date,time,jdate:`${m[1]}/${m[2].padStart(2,'0')}/${m[3].padStart(2,'0')}`,side,symbol:sym,quantity:qty,price,ref:['broker',date,time,side,sym,qty,price].join('|')})}
     return out}
   // Several files (exports are capped, e.g. 100 orders each) are merged; an order present in two files counts once.
+  /* «پرتفوی» کارگزاری (Portfolio-export.xlsx: نام نماد، تعداد دارایی، میانگین خرید، آخرین قیمت…) — عکس لحظه‌ای دارایی‌ها، نه سفارش‌ها */
+  function isPortfolioSheet(rows){return (rows||[]).slice(0,10).some(r=>r.some(c=>/نام\s*نماد/.test(String(c)))&&r.some(c=>/تعداد\s*دارایی/.test(String(c))))}
+  function parsePortfolioSheet(rows){
+    const hi=(rows||[]).findIndex(r=>r.some(c=>/نام\s*نماد/.test(String(c)))&&r.some(c=>/تعداد\s*دارایی/.test(String(c))));
+    if(hi<0)throw new Error('ستون‌های «نام نماد» و «تعداد دارایی» پیدا نشد؛ فایل «پرتفوی» کارگزاری را بده.');
+    const h=rows[hi].map(c=>String(c).replace(/\s+/g,' ').trim()),col=re=>h.findIndex(c=>re.test(c));
+    const num=v=>{const n=Number(String(v==null?'':v).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,٬\s]/g,'').replace('٫','.'));return Number.isFinite(n)?n:0};
+    const cSym=col(/^نام نماد/),cQty=col(/^تعداد دارایی/),cBonus=col(/^تعداد سهام جایزه/),cLast=col(/^آخرین قیمت/),cClose=col(/^قیمت پایانی/),cDate=col(/^تاریخ آخرین/),cDesc=col(/^توضیح نماد/);
+    let cAvg=col(/^قیمت میانگین خرید در آخرین دوره با لحاظ کارمزد/);if(cAvg<0)cAvg=col(/^قیمت میانگین (کل )?خرید/);
+    const out=[];
+    for(const r of rows.slice(hi+1)){
+      const symbol=String(r[cSym]||'').replace(/[ي]/g,'ی').replace(/[ك]/g,'ک').trim();if(!symbol)continue;
+      const quantity=num(r[cQty])+(cBonus>=0?num(r[cBonus]):0);if(!(quantity>0))continue;
+      const avg=cAvg>=0?num(r[cAvg]):0,last=(cLast>=0?num(r[cLast]):0)||(cClose>=0?num(r[cClose]):0);
+      const ds=String(cDate>=0?r[cDate]:'').replace(/\D/g,'');let date=null;if(/^1[34]\d{6}$/.test(ds))date=jalaliToGregorianIso(+ds.slice(0,4),+ds.slice(4,6),+ds.slice(6,8));
+      out.push({symbol,quantity,avgPrice:Math.round(avg*1000)/1000,lastPrice:last,date,name:cDesc>=0?String(r[cDesc]||'').trim():''});
+    }
+    if(!out.length)throw new Error('نمادی با تعداد بیشتر از صفر در فایل نبود.');
+    return out;
+  }
+  /* دارایی‌های LifeOS را با فایل یکی می‌کند: نمادی که تعداد/میانگینش فرق دارد با یک خرید «از فایل پرتفوی» جایگزین می‌شود،
+     نماد یکسان دست نمی‌خورد (تاریخچه‌اش می‌ماند)، قیمت روز همه از فایل ثبت می‌شود. closeMissing: نمادِ نبودِ در فایل فروخته‌شده حساب می‌شود. */
+  function applyPortfolioSnapshot(db,userId,items,opt={}){
+    db.investmentTx??=[];db.assetPrices??=[];
+    const held=computeHoldings(db,userId),now=Date.now(),day=today(),res={items:[],missing:[]};let seq=now;
+    for(const it of items){
+      const h=held.find(x=>x.symbol===it.symbol),hq=h?h.quantity:0,ha=h?h.avgCost:0;
+      const same=h&&Math.abs(hq-it.quantity)<1e-6&&(!it.avgPrice||Math.abs(ha-it.avgPrice)<=Math.max(1,it.avgPrice*0.002));
+      const action=same?'same':!h||hq<=0?'new':'update';
+      res.items.push({symbol:it.symbol,name:it.name,quantity:it.quantity,avgPrice:it.avgPrice,lastPrice:it.lastPrice,heldQty:hq,heldAvg:Math.round(ha),action});
+      if(opt.dryRun)continue;
+      const assetType=(h&&h.assetType)||'stock';
+      if(action!=='same'&&it.avgPrice>0){
+        db.investmentTx=db.investmentTx.filter(x=>!(x.userId===userId&&x.symbol===it.symbol&&(x.type==='buy'||x.type==='sell')));
+        db.investmentTx.push({id:id(),userId,symbol:it.symbol,assetType,type:'buy',quantity:it.quantity,price:it.avgPrice,fee:0,amount:0,currency:'IRR',date:it.date||day,note:'از فایل پرتفوی کارگزاری',createdAt:seq++});
+      }
+      if(it.lastPrice>0){const row=db.assetPrices.find(p=>p.userId===userId&&p.symbol===it.symbol);if(row){row.price=it.lastPrice;row.currency='IRR';row.source='broker';row.updatedAt=now}else db.assetPrices.push({id:id(),userId,symbol:it.symbol,assetType,price:it.lastPrice,currency:'IRR',source:'broker',updatedAt:now})}
+    }
+    const inFile=new Set(items.map(x=>x.symbol));
+    for(const h of held)if(h.quantity>1e-9&&h.currency==='IRR'&&(h.assetType==='stock'||h.assetType==='gold')&&!inFile.has(h.symbol)){
+      res.missing.push({symbol:h.symbol,quantity:h.quantity,price:h.currentPrice});
+      if(!opt.dryRun&&opt.closeMissing)db.investmentTx.push({id:id(),userId,symbol:h.symbol,assetType:h.assetType,type:'sell',quantity:h.quantity,price:h.currentPrice||h.avgCost,fee:0,amount:0,currency:'IRR',date:day,note:'در فایل پرتفوی نبود (فروخته‌شده)',createdAt:seq++});
+    }
+    res.updated=res.items.filter(x=>x.action!=='same').length;res.unchanged=res.items.length-res.updated;
+    return res;
+  }
   function parseBrokerOrders(...sets){
     let out=[],seen=new Set();for(const rows of sets)for(const t of brokerOrderRows(rows))if(!seen.has(t.ref)){seen.add(t.ref);out.push(t)}
     out.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
@@ -1486,7 +1590,7 @@ function learnedCategory(db,userId,title){let key=catKey(title);if(!key||catKeyG
   async function checkCourseSessions(db){let now=Date.now(),changed=false;for(const user of db.users){if(user.disabled||!(user.telegramUserId||(user.pushSubs||[]).length))continue;for(const c of colOf(db,'courses')){if(c.userId!==user.id||c.status==='done'||!c.time)continue;for(const x of courseSessions(c)){if(!x.time)continue;let due=Date.parse(x.date+'T'+x.time+':00+03:30'),key=x.date+'#'+x.n;if(!isFinite(due)||now<due-60*60e3||now>=due||(c.notifiedSessions||[]).includes(key))continue;let n=colOf(db,'students').filter(s=>s.courseId===c.id&&s.status!=='withdrawn').length;c.notifiedSessions=[...(c.notifiedSessions||[]),key].slice(-20);changed=true;await notifyUser(db,user,'🎓 کلاس «'+(c.name||'')+'» — جلسهٔ '+x.n.toLocaleString('fa-IR')+'\n⏰ ساعت '+x.time+' (کمتر از یک ساعت دیگر) · '+n.toLocaleString('fa-IR')+' دانشجو',{title:'🎓 '+(c.name||'کلاس'),body:'جلسهٔ '+x.n.toLocaleString('fa-IR')+' · ساعت '+x.time,url:'/?page=courses'})}}}return changed}
   async function checkReminderNotifications(db){let now=Date.now(),changed=false;for(const user of db.users){if(!(user.telegramUserId&&TELEGRAM_BOT_TOKEN)&&!(user.pushSubs&&user.pushSubs.length))continue;for(const r of db.reminders){if(r.userId!==user.id||r.done||!r.time||!r.date)continue;let due=remDue(r),detail=r.notes||r.note?'\n'+(r.notes||r.note):'';if(!isFinite(due))continue;let lead=Number(r.leadMinutes)||0;if(lead>0&&!r.leadSentAt&&now>=due-lead*60e3&&now<due-60e3){let txt='⏳ '+(LEAD_FA[lead]||(lead+' دقیقه'))+' دیگر: '+r.title+'\n⏰ ساعت '+r.time+(r.date!==today()?' · '+jalaliDateLabel(r.date):'')+detail;if(await notifyUser(db,user,txt,{title:'⏳ '+r.title,body:(LEAD_FA[lead]||lead+' دقیقه')+' دیگر · ساعت '+r.time,rid:r.id,url:'/?page=planner'},r)){r.leadSentAt=now;changed=true}}if(!r.notifiedAt&&now>=due&&now-due<3*3600e3){let txt='🔔 یادآوری: '+r.title+'\n⏰ '+r.time+detail;if(await notifyUser(db,user,txt,{title:'🔔 '+r.title,body:'ساعت '+r.time,rid:r.id,url:'/?page=planner'},r)){r.notifiedAt=now;changed=true}}}}if(await checkCourseSessions(db))changed=true;if(db.__dirty){delete db.__dirty;changed=true}return changed}
   function reminderAct(db,user,r,act){if(act==='d'){setReminderCompletion(db,user.id,r,true,{today,label:jalaliDateLabel});return '✓ انجام شد'}if(act==='s'){let n=tehranHmAfter(15*60e3);r.date=n.date;r.time=n.time;delete r.notifiedAt;delete r.leadSentAt;return '⏰ ساعت '+n.time+' دوباره یادآوری می‌کنم'}if(act==='t'){let base=r.date>=today()?r.date:today();r.date=addDaysIso(base,1);delete r.notifiedAt;delete r.leadSentAt;return '📅 فردا '+(r.time||'')+' یادآوری می‌کنم'}return null}
-  async function handleTelegramCallback(db,cq){let data=String(cq.data||''),m=data.match(/^rem:([dst]):(.+)$/),fromId=String(cq.from&&cq.from.id);let user=db.users.find(u=>String(u.telegramUserId||'')===fromId);let vl=data.match(/^vl:(.+)$/);if(vl&&user){let ok=await vocabLearn(user.id,vl[1]);await tgApi('answerCallbackQuery',{callback_query_id:cq.id,text:ok?'عالی! دیگر جزو واژه‌های سخت نیست.':'این واژه پیدا نشد.'});if(ok&&cq.message)await tgApi('editMessageText',{chat_id:cq.message.chat.id,message_id:cq.message.message_id,text:String(cq.message.text||'')+'\n\n✅ یاد گرفتم'});return ok}if(!m||!user){await tgApi('answerCallbackQuery',{callback_query_id:cq.id,text:'این دکمه دیگر معتبر نیست.'});return false}let r=db.reminders.find(x=>x.id===m[2]&&x.userId===user.id);if(!r){await tgApi('answerCallbackQuery',{callback_query_id:cq.id,text:'یادآوری پیدا نشد.'});return false}let msg=reminderAct(db,user,r,m[1]);await write(db);await tgApi('answerCallbackQuery',{callback_query_id:cq.id,text:msg||'انجام شد'});if(cq.message){await tgApi('editMessageText',{chat_id:cq.message.chat.id,message_id:cq.message.message_id,text:String(cq.message.text||'')+'\n\n'+(msg||'')})}return true}
+  async function handleTelegramCallback(db,cq){let data=String(cq.data||''),m=data.match(/^rem:([dst]):(.+)$/),fromId=String(cq.from&&cq.from.id);let user=db.users.find(u=>String(u.telegramUserId||'')===fromId);let sw=data.match(/^sw:(.+)$/);if(sw&&user){let r=(db.movies||[]).find(x=>x.id===sw[1]&&x.userId===user.id&&x.type==='series');let n=r&&seriesWatchNext(r);if(n)await write(db);await tgApi('answerCallbackQuery',{callback_query_id:cq.id,text:!r?'سریال پیدا نشد.':n?'«'+r.title+'» فصل '+n.season.toLocaleString('fa-IR')+' قسمت '+n.episode.toLocaleString('fa-IR')+' ✓':'قسمت تازه‌ای برای دیدن نمانده.'});return !!n}let vl=data.match(/^vl:(.+)$/);if(vl&&user){let ok=await vocabLearn(user.id,vl[1]);await tgApi('answerCallbackQuery',{callback_query_id:cq.id,text:ok?'عالی! دیگر جزو واژه‌های سخت نیست.':'این واژه پیدا نشد.'});if(ok&&cq.message)await tgApi('editMessageText',{chat_id:cq.message.chat.id,message_id:cq.message.message_id,text:String(cq.message.text||'')+'\n\n✅ یاد گرفتم'});return ok}if(!m||!user){await tgApi('answerCallbackQuery',{callback_query_id:cq.id,text:'این دکمه دیگر معتبر نیست.'});return false}let r=db.reminders.find(x=>x.id===m[2]&&x.userId===user.id);if(!r){await tgApi('answerCallbackQuery',{callback_query_id:cq.id,text:'یادآوری پیدا نشد.'});return false}let msg=reminderAct(db,user,r,m[1]);await write(db);await tgApi('answerCallbackQuery',{callback_query_id:cq.id,text:msg||'انجام شد'});if(cq.message){await tgApi('editMessageText',{chat_id:cq.message.chat.id,message_id:cq.message.message_id,text:String(cq.message.text||'')+'\n\n'+(msg||'')})}return true}
 
   // ── generic per-user collections for the life / work modules ──
   const COLS=['cryptoWallets','cryptoHistory','cryptoTrades','health','vehicles','carlogs','shopping','projects','cards','projectContracts','projectFinancials','projectSupplies','projectProcesses','customers','deals','learning','focus','ygoals','journal','trips','courses','students'];
@@ -1698,7 +1802,7 @@ function learnedCategory(db,userId,title){let key=catKey(title);if(!key||catKeyG
     jalaliToGregorianIso, jalaliDateLabel, parseCsvRows, findBankHeaderRow, bankColIndex, parseBankAmount, parseBankStatementRows,
     filterTransactions, csvEscape, advanceRecurringTransactions, enNum, addDaysIso, parsePersianAmount, extractAmountFromText, extractDateFromText, extractTimeFromText, parseLifeText, applyParsedActions, normTitle, applySeriesAction, parseBingersLibrary, parseBingersWatches, fetchTvMazeNextEpisode, mapConcurrent, aiComplete, aiExtractActions, pearson, correlationLabel, seasonStatsFromEpisodes, seasonTotAired, fetchTvMazeShowFull, progressFromShow, ensureSeriesTvMazeData, clampEpisodeAgainstSeason,
     officeDayWarning, IRAN_WEEK_NOTE, parseSleepHours, isExpenseTx, isPassThroughTitle, suggestCategoryKeyword, catKey, catKeyGeneric, learnedCategory, isIncomeTx, stripBalanceNotes, stripRefNumbers, matchBankStatementItems, ensureStatementReminder, betRollup, betAutoStart, betLatest, betDaysOf, normalizeCategoryName, categorizeTransaction, decodeXmlEntities, extractTag, extractAttr, parseFeed, isMostlyLatin, textSimilarityScore, syncOneNewsSource, syncAllNewsSources, pruneNews, newsRead, newsWrite, migrateNewsOut, periodRange, computeGoalProgress, nextAnnualOccurrence, rapidApiGet, apiFootballFetch, FREE_LEAGUES, ESPN_LEAGUE_IDS, fetchEspnScoreboard, fetchTheSportsDb, fetchFreeLeagueDay, mapEspnEvent, mapTheSportsDbEvent, fetchVarzesh3Livescore, mapEspnStandings, mapTsdbStandings, fetchVarzesh3LeaguePage, parseVarzesh3Standings, fetchFreeLeagueStandings, fetchFreeLeagueRange, cachedLeagueRange, settleStaleLive, withAiNote, xbetGet, sofaGet, assetCurrency, fetchCryptoPriceUsd, fetchStockPriceUsd, fetchUsStocksQuote,
-    discoverFeed, extractArticle, parseBrokerOrders,recordDailyClose,fixDepositTransfers,translateToFa, fetchTsePrice, refreshTsePrices, tseMarketOpen, refreshAllCryptoPrices, cryptoTick, computeHoldings, portfolioTotals, evaluateAlerts, checkRateLimit, clearRateLimit, clientIp, hashPin, genLinkCode, tgApi, tgSend, tgSendDocument, redactForBackup, userSnapshot, backupDbToTelegram, buildProjectsWeekly, funCheck, funMonth, isAdmin, adminOverview, studentMoney, courseDues, projectDues, courseSessions, buildCoursesMonthly, feeRemindersDue, sendFeeReminders, vocabRead, tutorLogRead, tutorLogWrite, vocabWrite, vocabSummary, wordOfDay, hardWord, tgSendHardWord, vocabLearn, vocabStar, handleTelegramMessage, tgCheckReports, COLS, colOf, cleanItem, shopList, shopAdd, lifeDueLines, checkReminderNotifications, handleTelegramCallback, reminderAct, sendWebPush, vapidKeys, notifyUser, fetchTehranWeatherBrief, buildMorningBrief, buildMonthlyReport, buildWeeklyReport, monthStats, recurringList, nextRecurDate, jParts, buildEveningReport, tehranHourNow, refreshPricesAndAlerts,
+    discoverFeed, extractArticle, parseBrokerOrders,isPortfolioSheet,parsePortfolioSheet,applyPortfolioSnapshot,recordDailyClose,fixDepositTransfers,translateToFa, fetchTsePrice, refreshTsePrices, tseMarketOpen, refreshAllCryptoPrices, cryptoTick, computeHoldings, portfolioTotals, evaluateAlerts, checkRateLimit, clearRateLimit, clientIp, hashPin, genLinkCode, tgApi, tgSend, tgSendDocument, redactForBackup, userSnapshot, backupDbToTelegram, buildProjectsWeekly, funCheck, funMonth, isAdmin, adminOverview, studentMoney, courseDues, projectDues, courseSessions, buildCoursesMonthly, feeRemindersDue, sendFeeReminders, vocabRead, tutorLogRead, tutorLogWrite, vocabWrite, vocabSummary, wordOfDay, hardWord, tgSendHardWord, vocabLearn, vocabStar, handleTelegramMessage, tgCheckReports, refreshSeriesEpisodes, COLS, colOf, cleanItem, shopList, shopAdd, lifeDueLines, checkReminderNotifications, handleTelegramCallback, reminderAct, sendWebPush, vapidKeys, notifyUser, fetchTehranWeatherBrief, buildMorningBrief, buildMonthlyReport, buildWeeklyReport, monthStats, recurringList, nextRecurDate, jParts, buildEveningReport, tehranHourNow, refreshPricesAndAlerts,
     googleCalendarConfigured, googleCalendarStateCookie, googleCalendarErrorMessage, googleCalendarAuthUrl, exchangeGoogleCalendarCode, googleCalendarAccount, syncGoogleCalendar, calendarFeed, syncAllGoogleCalendars, GOOGLE_CALENDAR_SCOPES,
     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, GOOGLE_CALENDAR_REDIRECT_URI, API_FOOTBALL_KEY, TMDB_API_KEY, TELEGRAM_BOT_TOKEN,
     SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REDIRECT_URI, YOUTUBE_REDIRECT_URI, AI_PROVIDER_API_KEY: AI_PROVIDER_API_KEY || (env.AI ? 'workers-ai' : ''), AI_MODEL, RAPIDAPI_KEY, STOCK_API_KEY };
