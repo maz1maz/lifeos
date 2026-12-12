@@ -187,8 +187,8 @@ html[data-mode="light"] .fl{--fl-up:#0b7a53;--fl-down:#c22f2f;--fl-muted:#5f5a52
 .fl-sm{padding:3px 10px;font-size:12px;border-radius:8px}
 
 @media (min-width:761px){
-  /* content column: amount sits next to the description instead of across the screen */
-  .fl{max-width:1040px;width:100%;margin-inline:auto;gap:var(--fl-s3)}
+  /* full page width; the description column is capped (380px) so the amount stays beside it */
+  .fl{gap:var(--fl-s3)}
   /* order: checkbox · description · amount · category · account — the amount sits right beside the description */
   .fl .fl-head,.fl .fl-row{grid-template-columns:24px minmax(160px,380px) 150px 130px minmax(0,1fr);gap:var(--fl-s3);padding:0 var(--fl-s3)}
   .fl .fl-row .fl-amt,.fl .fl-head .fl-h-amt{order:2;text-align:right}
