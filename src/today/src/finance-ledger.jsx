@@ -44,6 +44,16 @@ const isMiscRow = (t) => !t.passThrough && (t.kind === 'expense' || t.kind === '
 const counts = (t) => !t.passThrough && !isTransfer(t) && !(t.kind === 'income' && t.notIncome)  // counted in income / expense
 const matchFilter = (t, f) => f === 'all' ? true : f === 'pass' ? !!t.passThrough : f === 'misc' ? isMiscRow(t) : f === 'transfer' ? isTransfer(t) : f === 'income' ? t.kind === 'income' && counts(t) : t.kind === 'expense' && counts(t)
 
+// category shown as quiet text; a click (or Enter) swaps in the same dropdown, focused — saving is the old quickCat
+function CatCell({ value, misc, options, onPick }) {
+  const [edit, setEdit] = useState(false), ref = useRef(null)
+  useEffect(() => { if (edit) { ref.current?.focus(); try { ref.current?.showPicker?.() } catch {} } }, [edit])
+  if (!edit) return <button type="button" className={`fl-cat-t ${misc ? 'misc' : ''}`} onClick={(e) => { e.stopPropagation(); setEdit(true) }} aria-label={`دسته: ${value} — تغییر`} title="تغییر دسته">{value}</button>
+  return <select ref={ref} className={`fl-cat ${misc ? 'misc' : ''}`} value={value} onChange={(e) => { setEdit(false); onPick(e.target.value) }} onBlur={() => setEdit(false)} onKeyDown={(e) => { if (e.key === 'Escape') setEdit(false) }} aria-label="دسته" onClick={(e) => e.stopPropagation()}>
+    {options.map((c) => <option key={c}>{c}</option>)}<option value={NEW_CAT}>＋ دستهٔ تازه…</option>
+  </select>
+}
+
 function QuickAdd({ accounts, unitFa, toRial, onAdded, notify }) {
   const [amount, setAmount] = useState(''), [title, setTitle] = useState(''), [kind, setKind] = useState('expense')
   const [account, setAccount] = useState(() => { try { return localStorage.getItem('lifeos-fin-quick-acct') || '' } catch { return '' } })
@@ -182,7 +192,7 @@ export function LedgerView({ addCat, txs, accounts, cats, summary, monthLabel, f
   const accNames = accounts.filter((a) => !a.archived).map((a) => a.name)
   const usedCats = useMemo(() => [...new Set(txs.map((t) => t.category || 'متفرقه'))].sort(), [txs])
 
-  return <div className="fl">
+  return <div className={`fl${sel.size ? ' has-sel' : ''}${acctFilter !== 'all' ? ' one-acct' : ''}`}>
     <section className="fl-sum" aria-label="خلاصهٔ ماه">
       <button type="button" className={`fl-stat inc ${filter === 'income' ? 'on' : ''}`} onClick={() => setFilter(filter === 'income' ? 'all' : 'income')} title={fmt.faMoney(summary.income)}><small>درآمد</small><b>{summary.income ? fmt.short(summary.income, false) : '—'}</b></button>
       <button type="button" className={`fl-stat exp ${filter === 'expense' ? 'on' : ''}`} onClick={() => setFilter(filter === 'expense' ? 'all' : 'expense')} title={fmt.faMoney(summary.expense)}><small>هزینه</small><b>{summary.expense ? fmt.short(summary.expense, false) : '—'}</b></button>
@@ -231,11 +241,9 @@ export function LedgerView({ addCat, txs, accounts, cats, summary, monthLabel, f
                 <label className="fl-chk"><input type="checkbox" checked={sel.has(t.id)} onChange={() => toggle(t.id)} aria-label={`انتخاب ${t.title}`} /></label>
                 <div className="fl-title">
                   <b title={t.title}>{t.title}</b>
-                  <small>{t.source === 'sms' ? '📩 ' : ''}{t.labeledAt ? '💬 ' : ''}{sort !== 'date' ? `${jalaliShort(t.date)} · ` : ''}{(t.tags || []).map((g) => `#${g}`).join(' ')}{t.note ? ` ${(t.tags || []).length ? '· ' : ''}${t.note}` : ''}{pass ? ' · عبوری' : ''}</small>
+                  <small>{t.source === 'sms' ? <span className="fl-tag" title="از پیامک بانک ثبت شده">پیامک</span> : null}{t.labeledAt ? <span className="fl-tag" title="شرحش را در تلگرام نوشتی">از تلگرام</span> : null}{sort !== 'date' ? `${jalaliShort(t.date)} · ` : ''}{(t.tags || []).map((g) => `#${g}`).join(' ')}{t.note ? ` ${(t.tags || []).length ? '· ' : ''}${t.note}` : ''}{pass ? ' · عبوری' : ''}</small>
                 </div>
-                <select className={`fl-cat ${misc ? 'misc' : ''}`} value={t.category || 'متفرقه'} onChange={(e) => quickCat(t, e.target.value)} aria-label="دسته" onClick={(e) => e.stopPropagation()}>
-                  {[...new Set([t.category || 'متفرقه', ...cats, 'انتقال'])].map((c) => <option key={c}>{c}</option>)}<option value={NEW_CAT}>＋ دستهٔ تازه…</option>
-                </select>
+                <CatCell value={t.category || 'متفرقه'} misc={misc} options={[...new Set([t.category || 'متفرقه', ...cats, 'انتقال'])]} onPick={(v) => quickCat(t, v)} />
                 <span className="fl-acct" title={t.account}>{t.account && t.account !== 'بدون حساب' ? t.account : '—'}</span>
                 <span className={`fl-amt ${pass ? 'pass' : t.kind === 'income' ? 'pos' : t.kind === 'transfer' || isTransfer(t) ? 'xfer' : 'neg'}`}>{t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}{fmt.amt(t.amount)}</span>
               </div>

@@ -721,15 +721,15 @@ export function FinanceReact({ Nav }) {
 
   const bannersNode = <div className="fl-banners">
           {accounts.filter((a) => Math.abs(Number(a.smsDiff) || 0) >= 1).map((a) => (
-            <div key={'gap' + a.id} className="fn-banner">
+            <div key={'gap' + a.id} className="fn-banner fl-alert" role="status">
               <span>⚠️ موجودی <b>{a.name}</b> با آخرین پیامک بانک <b>{faMoney(Math.abs(a.smsDiff))}</b> {a.smsDiff < 0 ? 'کمتر' : 'بیشتر'} است — یعنی تراکنشی ثبت نشده.</span>
-              <button type="button" className="fn-save" onClick={() => send(`/api/accounts/${a.id}/reconcile`, {}, 'اختلاف به‌صورت یک تراکنش ثبت شد؛ می‌توانی ویرایشش کنی.')}>همسان‌سازی</button>
+              <button type="button" className="fl-ghost fl-sm" onClick={() => send(`/api/accounts/${a.id}/reconcile`, {}, 'اختلاف به‌صورت یک تراکنش ثبت شد؛ می‌توانی ویرایشش کنی.')}>همسان‌سازی</button>
             </div>
           ))}
           {accounts.length && !accounts.some((a) => a.sms || /بلو|blu/i.test(a.name)) && txs.some((t) => t.source === 'sms') ? (
-            <div className="fn-banner">
+            <div className="fn-banner fl-alert" role="status">
               <span>📩 پیامک‌های بانک به هیچ حسابی وصل نیستند و موجودی حساب‌ها به‌روز نمی‌شود.</span>
-              <button type="button" className="fn-save" onClick={() => setTab('accounts')}>انتخاب حساب پیامک</button>
+              <button type="button" className="fl-ghost fl-sm" onClick={() => setTab('accounts')}>انتخاب حساب پیامک</button>
             </div>
           ) : null}
           {summary.transferCount ? <p className="fn-note">🔄 {fa(summary.transferCount)} انتقال ({short(summary.transferOut)}) جزو هزینه حساب نشده.</p> : null}

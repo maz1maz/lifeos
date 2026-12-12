@@ -155,3 +155,68 @@ html[data-mode="light"] .fl-wi-row input{background:#fff}
 .fl-wi-total{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--g-panel-2);font-size:14px}
 .fl-wi-total.pos b{color:var(--g-good,#34d399)}.fl-wi-total.neg b{color:var(--g-bad,#f87171)}
 @media (max-width:640px){.fl-wi-row{grid-template-columns:1fr 1fr;row-gap:2px}.fl-wi-row b{text-align:start}}
+
+/* ── Transactions tab polish (ui-finance) ─────────────────────────────────────────────
+   one place for up/down/muted colours (contrast ≥ 4.5:1 on the panel in both themes),
+   a 4/8/12/16 spacing scale, quiet category/account text, hover-only checkboxes */
+.fl{--fl-up:#3ccf8e;--fl-down:#f06b6b;--fl-muted:#a1a1a9;--fl-s1:4px;--fl-s2:8px;--fl-s3:12px;--fl-s4:16px}
+html[data-mode="light"] .fl{--fl-up:#0b7a53;--fl-down:#c22f2f;--fl-muted:#5f5a52}
+.fl .pos,.fl .fl-stat.inc b,.fl .fl-stat.net.pos b,.fl .fl-amt.pos{color:var(--fl-up)}
+.fl .neg,.fl .fl-stat.exp b,.fl .fl-stat.net.neg b,.fl .fl-amt.neg{color:var(--fl-down)}
+.fl .fl-amt.xfer,.fl .fl-amt.pass,.fl .fl-acct,.fl .fl-title small,.fl .fl-day-h,.fl .fl-head,.fl .fl-unit-note{color:var(--fl-muted)}
+.fl .fl-kind button.on.exp{background:color-mix(in srgb,var(--fl-down) 20%,transparent)}
+.fl .fl-kind button.on.inc{background:color-mix(in srgb,var(--fl-up) 20%,transparent)}
+.fl .fl-danger{color:var(--fl-down);border-color:color-mix(in srgb,var(--fl-down) 45%,transparent)}
+
+/* typography: amount large, title medium, the rest small + muted */
+.fl .fl-amt{font-size:15.5px;font-weight:700;letter-spacing:.01em}
+.fl .fl-title b{font-size:14px;font-weight:500}
+.fl .fl-title small{font-size:12px;display:flex;gap:var(--fl-s1);align-items:center}
+.fl-tag{display:inline-block;padding:0 6px;border:1px solid var(--g-border);border-radius:999px;font-size:11px;line-height:17px;color:var(--fl-muted)}
+
+/* category: plain text until clicked */
+.fl-cat-t{justify-self:start;max-width:100%;border:1px solid transparent;background:transparent;color:var(--fl-muted);font:inherit;font-size:12.5px;padding:3px 8px;border-radius:999px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start}
+.fl-cat-t:hover{color:var(--g-text);border-color:var(--g-border)}
+.fl-cat-t:focus-visible{outline:2px solid var(--g-accent);outline-offset:1px}
+.fl-cat-t.misc{color:var(--g-accent-strong)}
+.fl-cat-t.misc::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--g-accent);margin-inline-end:6px;vertical-align:middle}
+
+/* thin alert bar with a small secondary button */
+.fl-banners .fn-banner.fl-alert{margin:0;padding:var(--fl-s1) var(--fl-s3);gap:var(--fl-s2);font-size:13px;line-height:1.7;border-radius:10px;border-color:color-mix(in srgb,var(--g-accent) 30%,transparent);background:color-mix(in srgb,var(--g-accent) 6%,transparent)}
+.fl-banners .fn-banner.fl-alert + .fn-banner.fl-alert{margin-top:var(--fl-s1)}
+.fl-sm{padding:3px 10px;font-size:12px;border-radius:8px}
+
+@media (min-width:761px){
+  /* content column: amount sits next to the description instead of across the screen */
+  .fl{max-width:1040px;width:100%;margin-inline:auto;gap:var(--fl-s3)}
+  /* order: checkbox · description · amount · category · account — the amount sits right beside the description */
+  .fl .fl-head,.fl .fl-row{grid-template-columns:24px minmax(160px,380px) 150px 130px minmax(0,1fr);gap:var(--fl-s3);padding:0 var(--fl-s3)}
+  .fl .fl-row .fl-amt,.fl .fl-head .fl-h-amt{order:2;text-align:right}
+  .fl .fl-row .fl-cat-t,.fl .fl-row .fl-cat,.fl .fl-head .fl-h-cat{order:3}
+  .fl .fl-row .fl-acct,.fl .fl-head .fl-h-acct{order:4}
+  .fl .fl-row .fl-amt{direction:ltr;unicode-bidi:plaintext}
+  .fl .fl-row{min-height:48px}
+  .fl.one-acct .fl-head,.fl.one-acct .fl-row{grid-template-columns:24px minmax(160px,380px) 150px minmax(0,1fr)}
+  .fl.one-acct .fl-acct,.fl.one-acct .fl-h-acct{display:none}
+  .fl .fl-acct{font-size:12px}
+  .fl .fl-day-h{padding:var(--fl-s3) var(--fl-s3) var(--fl-s1)}
+  /* entry form: one quiet row */
+  .fl .fl-quick{flex-wrap:nowrap;gap:var(--fl-s2);padding:var(--fl-s2);border-style:solid;border-color:var(--g-border)}
+  .fl .fl-quick input,.fl .fl-quick select{padding:6px 10px;font-size:13.5px}
+  .fl .fl-q-amt{width:160px;flex:0 0 auto}.fl .fl-q-title{flex:1 1 auto}.fl .fl-q-acct{width:130px;flex:0 0 auto}
+  .fl .fl-quick .fl-primary,.fl .fl-quick .fl-ghost{padding:6px 12px}
+  .fl .fl-filters{gap:var(--fl-s2);flex-wrap:nowrap}
+  .fl .fl-search{flex:1 1 140px;min-width:120px}
+  .fl .fl-chips{flex-wrap:nowrap;gap:2px}
+  .fl .fl-chips button{padding:5px 9px;font-size:12.5px}
+  .fl .fl-filters select{padding:6px 8px;font-size:13px;max-width:130px}
+  .fl .fl-tools summary{padding:6px 10px;white-space:nowrap}
+}
+/* checkbox only on hover / keyboard focus / while something is selected (touch screens keep it) */
+@media (hover:hover) and (min-width:761px){
+  .fl .fl-chk{opacity:0;transition:opacity .12s}
+  .fl .fl-row:hover .fl-chk,.fl .fl-head:hover .fl-chk,.fl .fl-chk:focus-within,.fl .fl-row:focus-visible .fl-chk,.fl.has-sel .fl-chk{opacity:1}
+}
+@media (max-width:760px){
+  .fl .fl-cat-t{grid-area:cat;justify-self:start;max-width:60vw;padding-inline:0}
+}
