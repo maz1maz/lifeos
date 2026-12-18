@@ -21,10 +21,10 @@
       "migrations_dir": "cloudflare/migrations"
     }
   ],
-  // My Atlas media (private bucket; never public). Create once: npx wrangler r2 bucket create pdmaz-atlas-media
-  "r2_buckets": [
-    { "binding": "ATLAS_MEDIA", "bucket_name": "pdmaz-atlas-media" }
-  ],
+  // My Atlas media (private bucket; never public). R2 is not enabled on the account yet, so the binding is off and
+  // media uploads answer 503 (no_storage). To turn it on: enable R2 in the Cloudflare dashboard, run
+  // `npx wrangler r2 bucket create pdmaz-atlas-media`, then put this back:
+  // "r2_buckets": [ { "binding": "ATLAS_MEDIA", "bucket_name": "pdmaz-atlas-media" } ],
   // Workers AI: on-device translation (m2m100) when the external AI keys are refused
   "ai": { "binding": "AI" },
   "triggers": {
