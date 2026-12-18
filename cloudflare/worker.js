@@ -7,6 +7,7 @@
 import { handleApi } from './lib/api.js';
 import { sessionState, handleUploadGet, handleSharedShop, handleTelegramWebhook, runScheduled, handleTgju, handleTgjuHistory } from './lib/edge.js';
 import { withSecurityHeaders } from './lib/security.js';
+import { handleAtlas, handleAtlasMedia } from './lib/atlas.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -35,6 +36,11 @@ async function routeRequest(request, env, ctx) {
     if (url.pathname.startsWith('/uploads/') && request.method === 'GET') return handleUploadGet(url.pathname, request, env);
     if (url.pathname.startsWith('/s/') || url.pathname.startsWith('/api/s/')) return handleSharedShop(url, request, env);
     if (/^\/r\/[a-f0-9]{32}$/.test(url.pathname) && request.method === 'GET') return reportLink(url.pathname.slice(3), env);
+    // My Atlas: public reads + owner writes (lib/atlas.js enforces visibility itself), and its private media server
+    if (url.pathname === '/api/atlas' || url.pathname.startsWith('/api/atlas/') || url.pathname === '/api/admin/atlas' || url.pathname.startsWith('/api/admin/atlas/')) return handleAtlas(request, env);
+    if (url.pathname.startsWith('/atlas-media/')) return handleAtlasMedia(request, env);
+    // owner panel lives in the SPA; the login gate below still applies after the redirect
+    if (/^\/admin\/atlas(\/.*)?$/.test(url.pathname)) return Response.redirect(new URL('/?page=atlas-admin', url).toString(), 302);
     if (!url.pathname.startsWith('/api/')) {
       // 🚧 دروازه‌ی لاگین: بدون نشست معتبر، هیچ محتوایی سرو نمی‌شود — فقط صفحه‌ی ورود
       const isPublic = /^\/design\/login-page(\.html)?$/.test(url.pathname) || url.pathname === '/shared-theme.css' || url.pathname === '/shared-ui.js' || url.pathname === '/shared-shell.css' || /^\/assets\/fonts\/vazirmatn-(arabic|latin)\.woff2$/.test(url.pathname) || url.pathname === '/manifest.webmanifest' || /^\/assets\/img\/(icon-\d+|apple-touch-icon|favicon-32|logo|logo-[a-z]+)\.png$/.test(url.pathname) || url.pathname === '/favicon.ico';

@@ -26,7 +26,7 @@ import {
   House, CalendarDays, ListChecks, Wallet, LineChart, Trophy, Clapperboard, Film,
   Music, StickyNote, FolderOpen, Users, Settings, Bell, CheckSquare2, MapPin, Sparkles,
   Search, Star, X, Check, Moon, LayoutGrid, GripVertical, RotateCcw, Cake, ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, ChevronsLeft, ChevronsRight, Trash2, Plus, Menu,
-  Pencil, Repeat, CircleAlert, Hash, Clock, Sun, CircleDot, Flame, Compass, ClipboardCheck, Command, Download, Upload, Sparkle, Briefcase, HeartPulse, Car, Plane, BookOpen, GraduationCap, Languages, Library, Target, BookMarked, Newspaper, Timer, BarChart3, ShoppingCart, Receipt, ShieldCheck, LogOut, Dumbbell, Bookmark, Bitcoin
+  Pencil, Repeat, CircleAlert, Hash, Clock, Sun, CircleDot, Flame, Compass, ClipboardCheck, Command, Download, Upload, Sparkle, Briefcase, HeartPulse, Car, Plane, BookOpen, GraduationCap, Languages, Library, Target, BookMarked, Newspaper, Timer, BarChart3, ShoppingCart, Receipt, ShieldCheck, LogOut, Dumbbell, Bookmark, Bitcoin, Earth
 } from 'lucide-react';
 import { JalaliDateInput } from './jdate';
 import './numgroup';
@@ -38,6 +38,7 @@ import './reading.css';
 import './assistant.css';
 import './exercise.css';
 import './crypto.css';
+import './atlas-admin.css';
 import './timelog.css';
 import './admin.css';
 import './courses.css';
@@ -61,10 +62,10 @@ import './mobile.css'; // phone/iPhone pass — keep last so it overrides page C
 const PAGE_CHUNKS = {
   notes: () => import('./notes'), contacts: () => import('./contacts'), documents: () => import('./documents'),
   media: () => import('./media'), market: () => import('./market'), calendar: () => import('./calendar'),
-  finance: () => import('./finance'), habits: () => import('./habits'), watchx: () => import('./watchx'), watch: () => import('./watch-pages'), exercise: () => import('./exercise'), crypto: () => import('./crypto'), timelog: () => import('./timelog'), admin: () => import('./admin'), courses: () => import('./courses'), insights: () => import('./insights'), life: () => import('./life'), logbook: () => import('./logbook'), reading: () => import('./reading'), ielts: () => import('./ielts'), speech: () => import('./speech')
+  atlasAdmin: () => import('./atlas-admin'), finance: () => import('./finance'), habits: () => import('./habits'), watchx: () => import('./watchx'), watch: () => import('./watch-pages'), exercise: () => import('./exercise'), crypto: () => import('./crypto'), timelog: () => import('./timelog'), admin: () => import('./admin'), courses: () => import('./courses'), insights: () => import('./insights'), life: () => import('./life'), logbook: () => import('./logbook'), reading: () => import('./reading'), ielts: () => import('./ielts'), speech: () => import('./speech')
 };
 const lazyPage = (chunk, name) => React.lazy(() => PAGE_CHUNKS[chunk]().then(m => ({ default: m[name] })));
-const AdminPage = lazyPage('admin', 'AdminPage'), CoursesPage = lazyPage('courses', 'CoursesPage'), ClassTodayCardLazy = lazyPage('courses', 'ClassTodayCard');
+const AtlasAdminPage = lazyPage('atlasAdmin', 'AtlasAdminPage'), AdminPage = lazyPage('admin', 'AdminPage'), CoursesPage = lazyPage('courses', 'CoursesPage'), ClassTodayCardLazy = lazyPage('courses', 'ClassTodayCard');
 const ExercisePage = lazyPage('exercise', 'ExercisePage'), CryptoPage = lazyPage('crypto', 'CryptoPage'), TimeLogPage = lazyPage('timelog', 'TimeLogPage');
 const SeriesReact = lazyPage('watch', 'SeriesReact'), MoviesReact = lazyPage('watch', 'MoviesReact');
 const NotesReact = lazyPage('notes', 'NotesReact'), ContactsReact = lazyPage('contacts', 'ContactsReact'), DocumentsReact = lazyPage('documents', 'DocumentsReact');
@@ -127,7 +128,7 @@ const NAV_GROUPS = [
   ['روزانه', [['', 'امروز', House], ['planner', 'برنامه‌ریز و تقویم', CalendarDays], ['insights', 'بینش', Sparkles], ['review', 'مرور و اهداف', Target]]],
   ['کار', [['projects', 'پروژه‌ها', LayoutGrid], ['courses', 'دوره‌ها و دانشجوها', GraduationCap], ['crm', 'مشتری و فروش', Briefcase]]],
   ['مالی', [['finance', 'مالی', Wallet], ['market', 'بازار', LineChart], ['crypto', 'کیف‌پول کریپتو', Bitcoin]]],
-  ['زندگی', [['health', 'سلامت', HeartPulse], ['car', 'خودرو', Car], ['travel', 'سفر', Plane]]],
+  ['زندگی', [['health', 'سلامت', HeartPulse], ['car', 'خودرو', Car], ['travel', 'سفر', Plane], ['atlas-admin', 'اطلس سفرهای من', Earth]]],
   ['سرگرمی', [['series', 'فیلم و سریال', Clapperboard], ['media', 'موسیقی و یوتیوب', Music], ['football', 'فوتبال', Trophy]]],
   ['یادگیری و آرشیو', [['learning', 'یادگیری و زبان', Library], ['notes', 'یادداشت و روزنگار', StickyNote], ['reading', 'خبر و خواندنی', Newspaper], ['documents', 'مدارک', FolderOpen], ['contacts', 'مخاطبین', Users], ['speech', 'استودیوی گفتار', Sparkles]]]
 ];
@@ -246,7 +247,7 @@ function App() {
 }
 
 // Pages only the site admin sees (server answers 403 to everyone else); /api/me decides, the cached flag only avoids a flash.
-const ADMIN_ONLY = new Set(['admin', 'crypto']);
+const ADMIN_ONLY = new Set(['admin', 'crypto', 'atlas-admin']);
 function AdminOnly({ children }) {
   const [admin, setAdmin] = useState(() => readLs('lifeos-is-admin', false) || null);
   useEffect(() => { meOnce().then(u => setAdmin(!!u?.isAdmin)); }, []);
@@ -269,6 +270,7 @@ function Routes() {
   if (LIFE[page]) { const P = LIFE[page]; return <P Nav={() => <TopNav active={page} />} />; }
   if (page === 'finance') return <FinanceReact Nav={TopNav} />;
   if (page === 'market') return <MarketReact Nav={TopNav} />;
+  if (page === 'atlas-admin') return <AdminOnly><AtlasAdminPage Nav={() => <TopNav active="atlas-admin" />} /></AdminOnly>;
   if (page === 'crypto') return <AdminOnly><CryptoPage Nav={() => <TopNav active="crypto" />} /></AdminOnly>;
   if (page === 'football') return <FootballPage />;
   if (['movies', 'series', 'upcoming', 'discover'].includes(page)) return <WatchHub initial={page} />;

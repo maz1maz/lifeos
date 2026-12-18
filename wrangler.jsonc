@@ -16,8 +16,14 @@
     {
       "binding": "DB",
       "database_name": "pdmaz-db",
-      "database_id": "6f725d4a-9d22-43f4-a58f-297c8d2ece34"
+      "database_id": "6f725d4a-9d22-43f4-a58f-297c8d2ece34",
+      // My Atlas tables (atlas_*): additive migrations, applied with `wrangler d1 migrations apply pdmaz-db`
+      "migrations_dir": "cloudflare/migrations"
     }
+  ],
+  // My Atlas media (private bucket; never public). Create once: npx wrangler r2 bucket create pdmaz-atlas-media
+  "r2_buckets": [
+    { "binding": "ATLAS_MEDIA", "bucket_name": "pdmaz-atlas-media" }
   ],
   // Workers AI: on-device translation (m2m100) when the external AI keys are refused
   "ai": { "binding": "AI" },
