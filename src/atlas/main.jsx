@@ -1,7 +1,7 @@
 // My Atlas — public site. Separate bundle from LifeOS (vite.atlas.config.mjs); every /atlas… path serves this shell.
 import { StrictMode, Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Earth, Sun, Moon, Languages, Compass, Images, CalendarRange, History, ArrowUpLeft, ArrowUpRight, Heart, Sparkles, Plane, MapPin, Settings } from 'lucide-react';
+import { Earth, Sun, Moon, Languages, Compass, Images, CalendarRange, History, ArrowUpLeft, ArrowUpRight, Heart, Sparkles, Plane, MapPin, Settings, BookOpen, BarChart3, Star } from 'lucide-react';
 import { I18n, makeI18n, readLang, useI18n } from './i18n.js';
 import { useApi, useLocation, navigate, SHARE, getJson } from './api.js';
 import { A, Loader, CountUp, Reveal, Polaroid, BoardingPass, ProgressRing, Empty, ErrorState, Sheet, Flag, Markdown } from './ui.jsx';
@@ -11,6 +11,10 @@ const Globe = lazy(() => import('./globe.jsx'));
 const Explorer = lazy(() => import('./explore.jsx'));
 const TripPage = lazy(() => import('./trip.jsx').then(m => ({ default: m.TripPage })));
 const MemoryPage = lazy(() => import('./trip.jsx').then(m => ({ default: m.MemoryPage })));
+const PassportPage = lazy(() => import('./passport.jsx'));
+const StatsPage = lazy(() => import('./stats.jsx'));
+const WishlistPage = lazy(() => import('./extras.jsx').then(m => ({ default: m.WishlistPage })));
+const OnThisDayPage = lazy(() => import('./extras.jsx').then(m => ({ default: m.OnThisDayPage })));
 
 function App() {
   const [lang, setLang] = useState(readLang);
@@ -23,6 +27,10 @@ function App() {
   else if ((m = /^\/atlas\/(globe|map|gallery|timeline)$/.exec(path))) page = <Explorer view={m[1]} />;
   else if ((m = /^\/atlas\/trip\/([^/]+)$/.exec(path))) page = <TripPage slug={decodeURIComponent(m[1])} />;
   else if ((m = /^\/atlas\/memory\/([0-9a-f-]{36})$/.exec(path))) page = <MemoryPage id={m[1]} />;
+  else if (path === '/atlas/passport') page = <PassportPage />;
+  else if (path === '/atlas/statistics') page = <StatsPage />;
+  else if (path === '/atlas/wishlist') page = <WishlistPage />;
+  else if (path === '/atlas/on-this-day') page = <OnThisDayPage Back={TakeMeBack} />;
   else page = <Empty title={i.t('not_found')}><A className="at-btn" href="/atlas">{i.t('back_home')}</A></Empty>;
   return (
     <I18n.Provider value={i}>
@@ -54,6 +62,9 @@ function Header({ path, setLang }) {
         <A href="/atlas/globe" className={explore ? 'on' : ''} aria-current={explore ? 'page' : undefined}><Compass size={15} aria-hidden="true" />{t('nav_explore')}</A>
         <A href="/atlas/gallery" className={on('/atlas/gallery')} aria-current={on('/atlas/gallery') ? 'page' : undefined}><Images size={15} aria-hidden="true" />{t('nav_gallery')}</A>
         <A href="/atlas/timeline" className={on('/atlas/timeline')} aria-current={on('/atlas/timeline') ? 'page' : undefined}><CalendarRange size={15} aria-hidden="true" />{t('nav_timeline')}</A>
+        <A href="/atlas/passport" className={on('/atlas/passport')} aria-current={on('/atlas/passport') ? 'page' : undefined}><BookOpen size={15} aria-hidden="true" />{t('nav_passport')}</A>
+        <A href="/atlas/statistics" className={on('/atlas/statistics')} aria-current={on('/atlas/statistics') ? 'page' : undefined}><BarChart3 size={15} aria-hidden="true" />{t('nav_stats')}</A>
+        <A href="/atlas/wishlist" className={on('/atlas/wishlist')} aria-current={on('/atlas/wishlist') ? 'page' : undefined}><Star size={15} aria-hidden="true" />{t('nav_wishlist')}</A>
       </nav>
       <div className="at-head-tools">
         <button type="button" className="at-chip" onClick={changeLang} lang={i.lang === 'fa' ? 'en' : 'fa'}><Languages size={15} aria-hidden="true" />{t('lang_switch')}</button>
@@ -85,6 +96,7 @@ function Landing() {
           <div className="at-hero-cta">
             <A className="at-btn primary" href="/atlas/globe"><Compass size={17} aria-hidden="true" />{t('explore_world')}</A>
             <button type="button" className="at-btn" onClick={() => setBack(true)}><History size={17} aria-hidden="true" />{t('take_me_back')}</button>
+            {s.trips > 0 && <A className="at-btn ghost" href="/atlas/passport"><BookOpen size={17} aria-hidden="true" />{t('view_passport')}</A>}
             {owner && <a className="at-btn ghost" href="/?page=atlas-admin"><Settings size={16} aria-hidden="true" />{t('owner_panel')}</a>}
           </div>
           <dl className="at-hero-stats">
@@ -102,7 +114,7 @@ function Landing() {
       {nothing ? (
         <Empty title={t('empty_title')} text={t('empty_text')}>{owner && <a className="at-btn primary" href="/?page=atlas-admin&tab=trips"><Plane size={16} aria-hidden="true" />{t('empty_owner')}</a>}</Empty>
       ) : (<>
-        {d.on_this_day.length > 0 && <Section title={t('sec_otd')} icon={<Sparkles size={18} />}>
+        {d.on_this_day.length > 0 && <Section title={t('sec_otd')} icon={<Sparkles size={18} />} more={<A href="/atlas/on-this-day" className="at-more">{t('see_all')}<Arrow size={15} aria-hidden="true" /></A>}>
           <div className="at-otd">{d.on_this_day.map(m => <Reveal key={m.id}><Polaroid seed={m.id} img={m.media[0] && (m.media[0].thumb || m.media[0].display)} caption={m.title} sub={t('years_ago', { n: num(m.years_ago) })} href={'/atlas/memory/' + m.id} /></Reveal>)}</div>
         </Section>}
 
@@ -118,7 +130,7 @@ function Landing() {
           <YearRail trips={tl.data.items} />
         </Section>}
 
-        <Section title={t('sec_stats')} icon={<Earth size={18} />}>
+        <Section title={t('sec_stats')} icon={<Earth size={18} />} more={<A href="/atlas/statistics" className="at-more">{t('nav_stats')}<Arrow size={15} aria-hidden="true" /></A>}>
           <Reveal className="at-statgrid">
             <ProgressRing value={s.world.percent} label={t('world_explored')} sub={t('of_world', { n: num(s.world.total) })} />
             <dl className="at-stats">
@@ -134,7 +146,7 @@ function Landing() {
           </Reveal>
         </Section>
 
-        {d.wishlist.length > 0 && <Section title={t('sec_wish')} icon={<MapPin size={18} />}>
+        {d.wishlist.length > 0 && <Section title={t('sec_wish')} icon={<MapPin size={18} />} more={<A href="/atlas/wishlist" className="at-more">{t('see_all')}<Arrow size={15} aria-hidden="true" /></A>}>
           <ul className="at-wish">{d.wishlist.map(w => <Reveal as="li" key={w.id}>
             {w.cover ? <img src={w.cover} alt="" loading="lazy" /> : <span className="at-wish-art" aria-hidden="true"><Flag code={w.country && w.country.code} size={22} /></span>}
             <span><b>{w.city || i.country(w.country)}</b><small>{[w.city && i.country(w.country), w.target_year && i.digits(w.target_year)].filter(Boolean).join(' · ')}</small>{w.reason && <em dir="auto">{w.reason}</em>}</span>

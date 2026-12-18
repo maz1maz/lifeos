@@ -11,7 +11,7 @@ how data and privacy work, and how to set up the Cloudflare resources.
 |---|---|---|
 | 1 — Core | D1 schema + migration, trip/memory/media/wishlist CRUD, privacy + share links, R2 media, statistics/globe/passport/achievement APIs, owner panel, export/import, tests | **done** |
 | 2 — Visual | public `/atlas` site (separate bundle), 3D globe, 2D map, boarding-pass cards, trip story, gallery, timeline, memory page, Take Me Back, EN/FA, dark/light | **done** |
-| 3 — Personal | passport UI + stamping, full statistics dashboard + heatmap, wishlist page, achievements UI, On This Day page | next (APIs exist) |
+| 3 — Personal | passport UI + stamping, full statistics dashboard + heatmap, wishlist page, achievements UI, On This Day page | **done** |
 | 4 — Advanced | replay, postcards, EXIF smart import, offline drafts (IndexedDB), voice notes | planned |
 
 ## Files
@@ -27,6 +27,7 @@ how data and privacy work, and how to set up the Cloudflare resources.
 | `src/atlas/` + `vite.atlas.config.mjs` | public site → `public/atlas-app/` (gitignored; `npm run build:atlas`, part of `build:today`/deploy) |
 | `src/atlas/globe.jsx` / `map.jsx` | globe.gl (three) globe and MapLibre map, both lazy chunks |
 | `src/atlas/rtl-plugin.js` | MapLibre RTL plugin (bundled ICU wasm) for Persian labels |
+| `src/atlas/passport.jsx` / `stats.jsx` / `extras.jsx` | phase 3 pages (lazy): passport + SVG stamps, statistics + heatmap + achievements, wishlist + on this day |
 | `src/atlas/globe-stubs.js` | aliases for three-globe's unused WebGPU/H3 layers (−1.5 MB) |
 | `scripts/build-atlas-countries.mjs` | regenerates the country dataset |
 | `test/atlas-smoke.js`, `test/atlas-fakes.js` | tests (real SQLite via `node:sqlite` + in-memory R2) |
@@ -124,7 +125,9 @@ a custom MapLibre style URL in Settings replaces it, and its origin is added to 
 ## Public site (`/atlas…`)
 
 Routes: `/atlas` (landing) · `/atlas/globe|map|gallery|timeline` (explorer; filters in the URL: `q, year, country,
-continent, type, favorite, city`) · `/atlas/trip/:slug` · `/atlas/memory/:id`. `?lang=en|fa` (saved in
+continent, type, favorite, city`) · `/atlas/trip/:slug` · `/atlas/memory/:id` · `/atlas/passport` (`?p=` page,
+`?continent=`) · `/atlas/statistics` (heatmap: Jalali year in FA, Gregorian in EN; achievements) · `/atlas/wishlist` ·
+`/atlas/on-this-day` (`?date=`; matches the Gregorian month-day, like the API). `?lang=en|fa` (saved in
 `localStorage['atlas-lang']`), theme shares `lifeos-mode` with LifeOS. `?share=<token>` is kept for the tab
 (sessionStorage) and sent with every API call.
 
