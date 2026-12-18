@@ -127,7 +127,8 @@ a custom MapLibre style URL in Settings replaces it, and its origin is added to 
 Routes: `/atlas` (landing) · `/atlas/globe|map|gallery|timeline` (explorer; filters in the URL: `q, year, country,
 continent, type, favorite, city`) · `/atlas/trip/:slug` · `/atlas/memory/:id` · `/atlas/passport` (`?p=` page,
 `?continent=`) · `/atlas/statistics` (heatmap: Jalali year in FA, Gregorian in EN; achievements) · `/atlas/wishlist` ·
-`/atlas/on-this-day` (`?date=`; matches the Gregorian month-day, like the API). `?lang=en|fa` (saved in
+`/atlas/on-this-day` (`?date=`). On-this-day matches the Persian day in FA (`cal=jalali` on `/api/atlas` and
+`/api/atlas/memories/on-this-day`; Esfand 30 shows on Esfand 29 in years without it), the Gregorian month-day in EN. `?lang=en|fa` (saved in
 `localStorage['atlas-lang']`), theme shares `lifeos-mode` with LifeOS. `?share=<token>` is kept for the tab
 (sessionStorage) and sent with every API call.
 

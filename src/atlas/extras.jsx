@@ -54,7 +54,7 @@ export function OnThisDayPage({ Back }) {
   const i = useI18n(), { t, num } = i;
   const loc = useLocation(), q = new URLSearchParams(loc.split('?')[1] || '').get('date');
   const today = tehranToday(), date = /^\d{4}-\d{2}-\d{2}$/.test(q || '') ? q : today;
-  const r = useApi('/api/atlas/memories/on-this-day?date=' + date);
+  const r = useApi('/api/atlas/memories/on-this-day?date=' + date + (i.lang === 'fa' ? '&cal=jalali' : ''));
   const [back, setBack] = useState(false);
   const go = d => { const next = shift(date, d); setQuery({ date: next === today ? null : next }); };
   const items = r.data ? r.data.items : [];

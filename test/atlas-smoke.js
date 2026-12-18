@@ -169,6 +169,16 @@ async function main() {
   await mk({ trip_id: pid, title: 'Leap day', local_date: '2024-02-29', visibility: 'public' });
   check('Feb 29 memory shows on Feb 28 of a non-leap year', (await call('/api/atlas/memories/on-this-day?date=2027-02-28')).json.items.some(x => x.title === 'Leap day'));
   check('…but not on Feb 28 of a leap year', !(await call('/api/atlas/memories/on-this-day?date=2028-02-28')).json.items.some(x => x.title === 'Leap day'));
+  // Persian calendar: 27 Azar 1405 (2026-12-18) matches 27 Azar 1403 (2024-12-17), not 2024-12-18 (28 Azar 1403)
+  await mk({ trip_id: pid, title: 'Azar 27', local_date: '2024-12-17', visibility: 'public' });
+  await mk({ trip_id: pid, title: 'Dec 18', local_date: '2024-12-18', visibility: 'public' });
+  const jOtd = (await call('/api/atlas/memories/on-this-day?date=2026-12-18&cal=jalali')).json.items, gOtd = (await call('/api/atlas/memories/on-this-day?date=2026-12-18')).json.items;
+  check('on-this-day cal=jalali matches the Persian day (27 Azar), years_ago in Jalali years', jOtd.some(x => x.title === 'Azar 27' && x.years_ago === 2) && !jOtd.some(x => x.title === 'Dec 18'), jOtd.map(x => x.title));
+  check('on-this-day default stays Gregorian (Dec 18)', gOtd.some(x => x.title === 'Dec 18') && !gOtd.some(x => x.title === 'Azar 27'));
+  await mk({ trip_id: pid, title: 'Esfand 30', local_date: '2025-03-20', visibility: 'public' });
+  check('Esfand 30 memory shows on Esfand 29 of a year without a 30th (1404)', (await call('/api/atlas/memories/on-this-day?date=2026-03-20&cal=jalali')).json.items.some(x => x.title === 'Esfand 30'));
+  check('jalaliParts: 2025-03-21 is 1 Farvardin 1404', atlasLib.jalaliParts('2025-03-21').join('/') === '1404/1/1');
+  check('/api/atlas passes cal through to on_this_day', Array.isArray((await call('/api/atlas?cal=jalali')).json.on_this_day));
   check('hidden-date trips stay out of on-this-day for visitors', (await mk({ trip_id: ist, title: 'Hidden date', local_date: '2023-' + today.slice(5), visibility: 'public' })).status === 201 && !(await call('/api/atlas/memories/on-this-day')).json.items.some(x => x.title === 'Hidden date'));
 
   console.log('# random memory');

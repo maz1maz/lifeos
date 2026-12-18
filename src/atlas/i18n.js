@@ -47,7 +47,7 @@ export const DICT = {
     ach_title: 'دستاوردها', ach_unlocked: 'باز شد در {d}', ach_locked: 'قفل', ach_progress: '{a} از {b}', ach_need_home: 'نیاز به تنظیم کشور خانه', ach_count: '{a} از {b} دستاورد',
     wl_title: 'فهرست آرزوها', wl_sub: 'جاهایی که هنوز نرفته‌ام و دلم می‌خواهد بروم.', wl_sort: 'ترتیب', wl_by_priority: 'اولویت', wl_by_year: 'سال هدف', wl_p1: 'اولویت بالا', wl_p2: 'اولویت متوسط', wl_p3: 'اولویت کم', wl_empty: 'هنوز آرزویی ثبت نشده.', wl_someday: 'یک روز', wl_count: '{n} مقصد',
     ws_dreaming: 'رؤیا', ws_planning: 'در حال برنامه‌ریزی', ws_booked: 'رزرو شده', ws_traveling: 'در سفر', ws_completed: 'رفته‌ام', ws_cancelled: 'لغو شده',
-    otd_title: 'در چنین روزی', otd_sub: 'خاطره‌هایی که در همین روزِ سال‌های پیش ثبت شده‌اند.', otd_none: 'در این روز خاطره‌ای ثبت نشده.', otd_prev: 'روز قبل', otd_next: 'روز بعد', otd_today: 'امروز', otd_try: 'یا یک خاطرهٔ تصادفی ببین',
+    otd_title: 'در چنین روزی', otd_sub: 'خاطره‌هایی از همین روزِ تقویم شمسی در سال‌های پیش.', otd_none: 'در این روز خاطره‌ای ثبت نشده.', otd_prev: 'روز قبل', otd_next: 'روز بعد', otd_today: 'امروز', otd_try: 'یا یک خاطرهٔ تصادفی ببین',
   },
   en: {
     brand: 'My Atlas', tagline: 'Every pin is a story. Every journey is a chapter.', skip: 'Skip to content',

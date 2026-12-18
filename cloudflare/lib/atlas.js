@@ -547,7 +547,7 @@ async function routePublic(request, env, url, p) {
       map: { style_url: (v.settings && v.settings.map_style_url) || null, attribution: (v.settings && v.settings.map_attribution) || null },
       stats: { countries: stats.countries, cities: stats.cities, continents: stats.continents, trips: stats.trips, flights: stats.flights, distance_km: stats.distance_km, distance_estimated: true, nights_abroad: stats.nights_abroad, travel_days: stats.travel_days, memories: stats.memories, photos: stats.photos, world: stats.world },
       recent_trips: recent, favorite_trips: acc.trips.filter(t => t.favorite).slice(-6).reverse().map(card), favorite_memories: favMem,
-      on_this_day: onThisDay(acc, v, ix, today).slice(0, 6), wishlist: acc.wishlist.slice(0, 8).map(w => wishOut(w, v)),
+      on_this_day: onThisDay(acc, v, ix, today, url.searchParams.get('cal')).slice(0, 6), wishlist: acc.wishlist.slice(0, 8).map(w => wishOut(w, v)),
       upcoming: v.isOwner ? acc.trips.filter(t => t.start_date && t.start_date > today).slice(0, 4).map(card) : [],
     }, cache);
   }
@@ -618,7 +618,7 @@ async function routePublic(request, env, url, p) {
   }
   if (p === '/api/atlas/memories/on-this-day') {
     const d = url.searchParams.get('date');
-    return jsonRes(200, { date: isDate(d) ? d : today, items: onThisDay(acc, v, ix, isDate(d) ? d : today) }, cache);
+    return jsonRes(200, { date: isDate(d) ? d : today, items: onThisDay(acc, v, ix, isDate(d) ? d : today, url.searchParams.get('cal')) }, cache);
   }
   if (p === '/api/atlas/statistics') {
     const stats = computeStats(acc, v, today);
@@ -637,15 +637,35 @@ async function routePublic(request, env, url, p) {
   throw new HttpError(404, 'مسیر پیدا نشد.', 'not_found');
 }
 
-export function onThisDay(acc, v, ix, today) {
+// Jalali (Solar Hijri) parts of a calendar date, via Intl (also used by helpers.js in production); cached per date
+const PERSIAN_FMT = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { timeZone: 'UTC', year: 'numeric', month: 'numeric', day: 'numeric' });
+const JCACHE = new Map();
+export function jalaliParts(iso) {
+  let r = JCACHE.get(iso);
+  if (!r) {
+    const o = {}; for (const x of PERSIAN_FMT.formatToParts(new Date(iso + 'T00:00:00Z'))) o[x.type] = x.value;
+    r = [parseInt(o.year, 10), parseInt(o.month, 10), parseInt(o.day, 10)];
+    if (JCACHE.size > 5000) JCACHE.clear();
+    JCACHE.set(iso, r);
+  }
+  return r;
+}
+
+// cal 'jalali' matches the Persian calendar day (Persian UI); default matches the Gregorian month-day
+export function onThisDay(acc, v, ix, today, cal) {
+  const jal = cal === 'jalali';
   const [y, mo, d] = today.split('-').map(Number), md = today.slice(5);
-  const wanted = new Set([md]);
-  if (md === '02-28' && !isLeap(y)) wanted.add('02-29'); // Feb 29 memories surface on Feb 28 in non-leap years
+  const [jy, jm, jd] = jal ? jalaliParts(today) : [0, 0, 0];
+  const wanted = new Set([jal ? jm + '-' + jd : md]);
+  if (!jal && md === '02-28' && !isLeap(y)) wanted.add('02-29'); // Feb 29 memories surface on Feb 28 in non-leap years
+  if (jal && jm === 12 && jd === 29 && jalaliParts(dayStr(dayNum(today) + 1))[1] === 1) wanted.add('12-30'); // Esfand 30 → Esfand 29 when the year has no 30th
   return acc.memories.filter(m => {
-    if (!isDate(m.local_date) || Number(m.local_date.slice(0, 4)) >= y || !wanted.has(m.local_date.slice(5))) return false;
+    if (!isDate(m.local_date)) return false;
+    if (jal) { const p = jalaliParts(m.local_date); if (p[0] >= jy || !wanted.has(p[1] + '-' + p[2])) return false; }
+    else if (Number(m.local_date.slice(0, 4)) >= y || !wanted.has(m.local_date.slice(5))) return false;
     const t = m.trip_id ? acc.tripById.get(m.trip_id) : null;
     return v.isOwner || !(t && t.hide_dates);
-  }).sort((a, b) => b.local_date.localeCompare(a.local_date)).map(m => ({ ...memoryOut(m, v, acc.tripById.get(m.trip_id), ix.mediaByMemory.get(m.id)), years_ago: y - Number(m.local_date.slice(0, 4)) }));
+  }).sort((a, b) => b.local_date.localeCompare(a.local_date)).map(m => ({ ...memoryOut(m, v, acc.tripById.get(m.trip_id), ix.mediaByMemory.get(m.id)), years_ago: jal ? jy - jalaliParts(m.local_date)[0] : y - Number(m.local_date.slice(0, 4)) }));
 }
 
 function globeData(acc, v, ix, today) {

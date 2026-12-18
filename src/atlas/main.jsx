@@ -77,7 +77,7 @@ function Header({ path, setLang }) {
 // ───────── landing (/atlas) ─────────
 function Landing() {
   const i = useI18n(), { t, num } = i;
-  const home = useApi('/api/atlas'), globe = useApi('/api/atlas/globe'), tl = useApi('/api/atlas/trips?limit=100');
+  const home = useApi('/api/atlas' + (i.lang === 'fa' ? '?cal=jalali' : '')), globe = useApi('/api/atlas/globe'), tl = useApi('/api/atlas/trips?limit=100');
   const [back, setBack] = useState(false);
   if (home.loading && !home.data) return <Loader />;
   if (home.error) return <ErrorState error={home.error} onRetry={home.reload} />;

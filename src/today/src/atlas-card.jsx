@@ -7,7 +7,7 @@ const place = x => [x.city, x.country && (x.country.name_fa || x.country.name)].
 
 export function AtlasHomeCard({ Card, Icon }) {
   const [d, setD] = useState(null), [err, setErr] = useState(false);
-  useEffect(() => { api('/api/atlas').then(setD).catch(() => setErr(true)); }, []);
+  useEffect(() => { api('/api/atlas?cal=jalali').then(setD).catch(() => setErr(true)); }, []);
   const s = d?.stats;
   // up to three entries: memories from this day in past years first, then the next planned trip, then recent trips
   const trip = (t, tag) => ({ key: 't' + t.slug, kind: tag === 'سفر بعدی' ? 'next' : 'last', href: `/atlas/trip/${t.slug}`, img: t.cover?.thumb, tag, title: t.title, sub: [place(t), t.start_date && jl(t.start_date)].filter(Boolean).join(' · ') });
