@@ -22,7 +22,8 @@ how data and privacy work, and how to set up the Cloudflare resources.
 | `cloudflare/lib/atlas.js` | API (`handleAtlas`), media server (`handleAtlasMedia`), privacy rules, statistics |
 | `cloudflare/lib/atlas-countries.js` | country dataset (generated, see below) |
 | `cloudflare/worker.js` | routes `/api/atlas*`, `/api/admin/atlas*`, `/atlas-media/*`, `/admin/atlas` → panel |
-| `src/today/src/atlas-admin.jsx` + `.css` | owner panel (`/?page=atlas-admin`, admin only) |
+| `src/today/src/atlas-admin.jsx` + `.css` | owner panel (`/?page=atlas-admin`, admin only; «دیدن سایت» opens `/atlas`) |
+| `src/today/src/atlas-card.jsx` | today-page card «اطلس سفرها» (admin only): counts, on-this-day memories, latest/next trips |
 | `src/atlas/` + `vite.atlas.config.mjs` | public site → `public/atlas-app/` (gitignored; `npm run build:atlas`, part of `build:today`/deploy) |
 | `src/atlas/globe.jsx` / `map.jsx` | globe.gl (three) globe and MapLibre map, both lazy chunks |
 | `src/atlas/rtl-plugin.js` | MapLibre RTL plugin (bundled ICU wasm) for Persian labels |
@@ -135,6 +136,8 @@ continent, type, favorite, city`) · `/atlas/trip/:slug` · `/atlas/memory/:id`.
 - Visual details: animated coordinates, flight path, parallax cover, floating cards, count-up, view transitions,
   geographic grid, giant city type, progress ring, boarding passes, polaroids, viewer, plane loader, scroll reveal,
   compass, globe atmosphere, first-trip empty state, bottom sheet — all transform/opacity, off on reduced motion.
+- Inside LifeOS (admin only): menu «زندگی» → «سایت اطلس» (`/atlas`) and «مدیریت اطلس» (`/?page=atlas-admin`);
+  today page card `atlas` (reads `/api/atlas` as owner; can be moved with «چیدمان کارت‌ها»).
 
 ## Local development
 

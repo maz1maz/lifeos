@@ -500,7 +500,7 @@ export function AtlasAdminPage({ Nav }) {
   useEffect(() => { loadOverview(); }, []);
   const setTab = t => { setTabState(t); const u = new URL(location.href); u.searchParams.set('tab', t); u.searchParams.delete('trip'); history.replaceState(null, '', u); };
   const go = (t, what) => { setTab(t); if (t === 'trips') setTripOpen(what); if (t === 'memories' && what === 'new') setNewMem(true); if (t === 'wishlist' && what === 'new') setNewWish(true); };
-  return <Page Nav={Nav} className="atlas-admin" kicker="بایگانی شخصی سفرها" title="مدیریت اطلس سفرهای من" sub="هر سنجاق یک داستان است؛ هر سفر یک فصل.">
+  return <Page Nav={Nav} className="atlas-admin" kicker="بایگانی شخصی سفرها" title="مدیریت اطلس سفرهای من" sub="هر سنجاق یک داستان است؛ هر سفر یک فصل." actions={<a className="lf-btn ghost at-view-site" href="/atlas" target="_blank" rel="noopener">دیدن سایت ↗</a>}>
     {err ? <div className="at-alert">{err}</div> : null}
     <nav className="at-tabs" role="tablist" aria-label="بخش‌های مدیریت اطلس">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); if (k === 'trips') setTripOpen(null); }}>{l}</button>)}</nav>
     <div className="at-panel" role="tabpanel">

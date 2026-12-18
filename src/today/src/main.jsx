@@ -26,7 +26,7 @@ import {
   House, CalendarDays, ListChecks, Wallet, LineChart, Trophy, Clapperboard, Film,
   Music, StickyNote, FolderOpen, Users, Settings, Bell, CheckSquare2, MapPin, Sparkles,
   Search, Star, X, Check, Moon, LayoutGrid, GripVertical, RotateCcw, Cake, ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, ChevronsLeft, ChevronsRight, Trash2, Plus, Menu,
-  Pencil, Repeat, CircleAlert, Hash, Clock, Sun, CircleDot, Flame, Compass, ClipboardCheck, Command, Download, Upload, Sparkle, Briefcase, HeartPulse, Car, Plane, BookOpen, GraduationCap, Languages, Library, Target, BookMarked, Newspaper, Timer, BarChart3, ShoppingCart, Receipt, ShieldCheck, LogOut, Dumbbell, Bookmark, Bitcoin, Earth
+  Pencil, Repeat, CircleAlert, Hash, Clock, Sun, CircleDot, Flame, Compass, ClipboardCheck, Command, Download, Upload, Sparkle, Briefcase, HeartPulse, Car, Plane, BookOpen, GraduationCap, Languages, Library, Target, BookMarked, Newspaper, Timer, BarChart3, ShoppingCart, Receipt, ShieldCheck, LogOut, Dumbbell, Bookmark, Bitcoin, Earth, MapPinned
 } from 'lucide-react';
 import { JalaliDateInput } from './jdate';
 import './numgroup';
@@ -44,6 +44,7 @@ import './admin.css';
 import './courses.css';
 import './ielts.css';
 import { InsightsHomeCard } from './insights-card';
+import { AtlasHomeCard } from './atlas-card';
 import { CommandPalette, flushOutbox } from './palette';
 import { api, isoToday, fa, faDigits, JALALI_MONTHS, WEEKDAYS, iso, fromIso, jdiv, jmod, jalCal, g2d, d2g, j2d, d2j, toJalali, toGregorian, jalaliMonthLength, addDays, sameDate, weekdayIndex, eventOnDate, eventLabel, seasonAiredCount, seasonTotalCount, seriesHasFresh, nextToWatch, watchLabel, waitingNewSeason, episodesWatchedCount, seriesAiredTotal, SERIES_TABS, seriesInTab, SHOW_STATUS_FA, readDataUrl, jalaliDayLabel } from './main-util';
 import { MsgBar } from './msgbar';
@@ -128,7 +129,7 @@ const NAV_GROUPS = [
   ['روزانه', [['', 'امروز', House], ['planner', 'برنامه‌ریز و تقویم', CalendarDays], ['insights', 'بینش', Sparkles], ['review', 'مرور و اهداف', Target]]],
   ['کار', [['projects', 'پروژه‌ها', LayoutGrid], ['courses', 'دوره‌ها و دانشجوها', GraduationCap], ['crm', 'مشتری و فروش', Briefcase]]],
   ['مالی', [['finance', 'مالی', Wallet], ['market', 'بازار', LineChart], ['crypto', 'کیف‌پول کریپتو', Bitcoin]]],
-  ['زندگی', [['health', 'سلامت', HeartPulse], ['car', 'خودرو', Car], ['travel', 'سفر', Plane], ['atlas-admin', 'اطلس سفرهای من', Earth]]],
+  ['زندگی', [['health', 'سلامت', HeartPulse], ['car', 'خودرو', Car], ['travel', 'سفر', Plane], ['atlas', 'سایت اطلس', Earth, '/atlas'], ['atlas-admin', 'مدیریت اطلس', MapPinned]]],
   ['سرگرمی', [['series', 'فیلم و سریال', Clapperboard], ['media', 'موسیقی و یوتیوب', Music], ['football', 'فوتبال', Trophy]]],
   ['یادگیری و آرشیو', [['learning', 'یادگیری و زبان', Library], ['notes', 'یادداشت و روزنگار', StickyNote], ['reading', 'خبر و خواندنی', Newspaper], ['documents', 'مدارک', FolderOpen], ['contacts', 'مخاطبین', Users], ['speech', 'استودیوی گفتار', Sparkles]]]
 ];
@@ -166,7 +167,7 @@ function TopNav({ active, right }) {
     const href = e.currentTarget.getAttribute('href');
     requestAnimationFrame(() => requestAnimationFrame(() => { location.href = href; }));
   };
-  const link = ([page, label, Icon]) => <a className={page === (active || '') ? 'active' : ''} href={page ? `/?page=${page}` : '/'} key={page || 'home'} onClick={e => navFromDrawer(e, page)}><Icon size={17} strokeWidth={2.1} /><span>{label}</span></a>;
+  const link = ([page, label, Icon, to]) => <a className={page === (active || '') ? 'active' : ''} href={to || (page ? `/?page=${page}` : '/')} key={page || 'home'} onClick={e => navFromDrawer(e, page)}><Icon size={17} strokeWidth={2.1} /><span>{label}</span></a>;
   const tabs = BOTTOM_TABS.filter(([pg]) => navOn(mods, pg)).slice(0, 4);
   return (<>
     <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); const m = document.querySelector('main .planner-page, main, .lf-page, [role=main]'); if (m) { m.setAttribute('tabindex', '-1'); m.focus(); } }}>رفتن به محتوای اصلی</a>
@@ -247,7 +248,7 @@ function App() {
 }
 
 // Pages only the site admin sees (server answers 403 to everyone else); /api/me decides, the cached flag only avoids a flash.
-const ADMIN_ONLY = new Set(['admin', 'crypto', 'atlas-admin']);
+const ADMIN_ONLY = new Set(['admin', 'crypto', 'atlas', 'atlas-admin']);
 function AdminOnly({ children }) {
   const [admin, setAdmin] = useState(() => readLs('lifeos-is-admin', false) || null);
   useEffect(() => { meOnce().then(u => setAdmin(!!u?.isAdmin)); }, []);
@@ -284,6 +285,8 @@ function Routes() {
 }
 function HomePage() {
   const mods = useModules();
+  const [isAdmin, setIsAdmin] = useState(() => readLs('lifeos-is-admin', false));
+  useEffect(() => { meOnce().then(u => setIsAdmin(!!u?.isAdmin)); }, []);
   const today = useMemo(isoToday, []);
   const [data, setData] = useState({ tasks: [], reminders: [], transactions: [], daily: null, user: null, watchingSeries: [] });
   const [weather, setWeather] = useState(null);
@@ -532,6 +535,7 @@ function HomePage() {
         worktime: (<WorkTimeCard Card={Card} Icon={Clock} />),
         ...(modOn(mods, 'health') ? { exercise: (<ExerciseWeekCard Card={Card} Icon={Dumbbell} />) } : {}),
         insights: (<InsightsHomeCard Card={Card} Icon={Sparkles} />),
+        ...(isAdmin ? { atlas: (<AtlasHomeCard Card={Card} Icon={Earth} />) } : {}),
       }} />
       <div className={`home-layout-bar ${layoutEdit ? 'on' : ''}`}>
         {layoutEdit ? <><span>کارت‌ها را با موس بکش و جای دیگری رها کن (یا با فلش‌ها جابه‌جا کن) — ترتیب ذخیره می‌شود.</span><button type="button" className="outline" onClick={() => { resetLayouts(); }}>پیش‌فرض</button><button type="button" className="save" onClick={() => setLayoutEdit(false)}>تمام</button></>
@@ -1350,7 +1354,7 @@ function LiveCalendar({ today }) {
 
 // ---- draggable card layout (order saved per browser) ----
 const LAYOUT_KEY = id => `lifeos-home-layout-${id}`;
-const LAYOUT_LABELS = { day: 'تاریخ', weather: 'هوا', calendar: 'تقویم', market: 'بازارها', agenda: 'کارها و یادآوری‌ها', finance: 'مالی', football: 'فوتبال', series: 'سریال‌ها', daily: 'ثبت روزانه', focus: 'تمرکز', bills: 'قبض‌ها', habits: 'عادت‌ها', notes: 'یادداشت‌ها', goals: 'اهداف', insights: 'بینش' };
+const LAYOUT_LABELS = { day: 'تاریخ', weather: 'هوا', calendar: 'تقویم', market: 'بازارها', agenda: 'کارها و یادآوری‌ها', finance: 'مالی', football: 'فوتبال', series: 'سریال‌ها', daily: 'ثبت روزانه', focus: 'تمرکز', bills: 'قبض‌ها', habits: 'عادت‌ها', notes: 'یادداشت‌ها', goals: 'اهداف', insights: 'بینش', atlas: 'اطلس سفرها' };
 const resetLayouts = () => { ['top', 'grid'].forEach(id => { try { localStorage.removeItem(LAYOUT_KEY(id)); } catch {} }); window.dispatchEvent(new Event('lifeos-layout-reset')); };
 function Layout({ id, className, cards, editing }) {
   const keys = Object.keys(cards);
