@@ -544,6 +544,7 @@ async function routePublic(request, env, url, p) {
     const favMem = acc.memories.filter(m => m.favorite).slice(-6).reverse().map(m => memoryOut(m, v, acc.tripById.get(m.trip_id), ix.mediaByMemory.get(m.id)));
     return jsonRes(200, {
       owner: { is_owner: v.isOwner, public_enabled: v.publicEnabled, configured: !!v.settings },
+      map: { style_url: (v.settings && v.settings.map_style_url) || null, attribution: (v.settings && v.settings.map_attribution) || null },
       stats: { countries: stats.countries, cities: stats.cities, continents: stats.continents, trips: stats.trips, flights: stats.flights, distance_km: stats.distance_km, distance_estimated: true, nights_abroad: stats.nights_abroad, travel_days: stats.travel_days, memories: stats.memories, photos: stats.photos, world: stats.world },
       recent_trips: recent, favorite_trips: acc.trips.filter(t => t.favorite).slice(-6).reverse().map(card), favorite_memories: favMem,
       on_this_day: onThisDay(acc, v, ix, today).slice(0, 6), wishlist: acc.wishlist.slice(0, 8).map(w => wishOut(w, v)),
@@ -574,6 +575,34 @@ async function routePublic(request, env, url, p) {
     list = list.slice().sort((a, b) => String(b.local_date || '').localeCompare(String(a.local_date || '')) || (a.sort_order - b.sort_order));
     const pg = page(url, 30);
     return jsonRes(200, { items: pg.slice(list).map(x => memoryOut(x, v, acc.tripById.get(x.trip_id), ix.mediaByMemory.get(x.id))), total: list.length, page: pg.page, limit: pg.limit }, cache);
+  }
+  // gallery: every accessible photo/video, newest first, with the trip/memory it belongs to
+  if (p === '/api/atlas/media') {
+    const trip = url.searchParams.get('trip'), year = url.searchParams.get('year'), kind = url.searchParams.get('kind'), cc = (url.searchParams.get('country') || '').toUpperCase();
+    const tr = trip ? acc.trips.find(x => x.slug === trip || (v.isOwner && x.id === trip)) : null;
+    if (trip && !tr) throw new HttpError(404, 'سفر پیدا نشد.', 'not_found');
+    const memById = new Map(acc.memories.map(x => [x.id, x]));
+    const rows = [];
+    for (const x of acc.media) {
+      if (x.kind === 'audio' || (kind && x.kind !== kind)) continue;
+      const mem = x.memory_id ? memById.get(x.memory_id) : null, t = acc.tripById.get(x.trip_id || (mem && mem.trip_id));
+      if (!t || (tr && t.id !== tr.id) || (cc && !tripCountries(t).has(cc))) continue;
+      const o = mediaOut(x, v, t);
+      if (!(o.display || o.thumb || o.src)) continue; // a visitor never gets an original that was not made public
+      const hideD = !v.isOwner && t.hide_dates, date = (mem && mem.local_date) || (x.taken_at && String(x.taken_at).slice(0, 10)) || t.start_date || '';
+      if (year && !String(date).startsWith(year)) continue;
+      rows.push({ ...o, date: hideD ? String(date).slice(0, 4) || null : date || null, date_precision: hideD ? 'year' : 'day', trip: { slug: t.slug, title: t.title, city: t.city, country: country(t.country_code) }, memory: mem ? { id: mem.id, title: mem.title, place_name: mem.place_name, mood: mem.mood } : null, _k: String(date) });
+    }
+    rows.sort((a, b) => b._k.localeCompare(a._k) || (a.sort_order - b.sort_order));
+    const pg = page(url, 48, 120);
+    return jsonRes(200, { items: pg.slice(rows).map(({ _k, ...r }) => r), total: rows.length, page: pg.page, limit: pg.limit }, cache);
+  }
+  if ((m = /^\/api\/atlas\/memories\/([0-9a-f-]{36})$/.exec(p))) {
+    const mem = acc.memories.find(x => x.id === m[1]);
+    if (!mem) throw new HttpError(404, 'خاطره پیدا نشد.', 'not_found');
+    const t = acc.tripById.get(mem.trip_id) || null, sib = t ? (ix.memByTrip.get(t.id) || []).slice().sort((a, b) => String(a.local_date || '').localeCompare(String(b.local_date || '')) || (a.sort_order - b.sort_order)) : [];
+    const i = sib.findIndex(x => x.id === mem.id), nb = x => x ? { id: x.id, title: x.title } : null;
+    return jsonRes(200, { memory: memoryOut(mem, v, t, ix.mediaByMemory.get(mem.id)), trip: t ? { slug: t.slug, title: t.title, city: t.city, country: country(t.country_code), cover: coverOf(t, ix.mediaByTrip, v) } : null, prev: i > 0 ? nb(sib[i - 1]) : null, next: i >= 0 && i < sib.length - 1 ? nb(sib[i + 1]) : null }, cache);
   }
   if (p === '/api/atlas/memories/random') {
     const exclude = new Set(String(url.searchParams.get('exclude') || '').split(',').filter(Boolean).slice(0, 200));

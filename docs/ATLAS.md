@@ -10,8 +10,8 @@ how data and privacy work, and how to set up the Cloudflare resources.
 | Phase | Scope | State |
 |---|---|---|
 | 1 — Core | D1 schema + migration, trip/memory/media/wishlist CRUD, privacy + share links, R2 media, statistics/globe/passport/achievement APIs, owner panel, export/import, tests | **done** |
-| 2 — Visual | public `/atlas` pages, 3D globe, 2D map, trip cards, trip story, gallery, timeline, EN/FA | next |
-| 3 — Personal | passport UI, Take Me Back, On This Day UI, statistics dashboard, wishlist UI, achievements UI | planned (APIs exist) |
+| 2 — Visual | public `/atlas` site (separate bundle), 3D globe, 2D map, boarding-pass cards, trip story, gallery, timeline, memory page, Take Me Back, EN/FA, dark/light | **done** |
+| 3 — Personal | passport UI + stamping, full statistics dashboard + heatmap, wishlist page, achievements UI, On This Day page | next (APIs exist) |
 | 4 — Advanced | replay, postcards, EXIF smart import, offline drafts (IndexedDB), voice notes | planned |
 
 ## Files
@@ -23,6 +23,10 @@ how data and privacy work, and how to set up the Cloudflare resources.
 | `cloudflare/lib/atlas-countries.js` | country dataset (generated, see below) |
 | `cloudflare/worker.js` | routes `/api/atlas*`, `/api/admin/atlas*`, `/atlas-media/*`, `/admin/atlas` → panel |
 | `src/today/src/atlas-admin.jsx` + `.css` | owner panel (`/?page=atlas-admin`, admin only) |
+| `src/atlas/` + `vite.atlas.config.mjs` | public site → `public/atlas-app/` (gitignored; `npm run build:atlas`, part of `build:today`/deploy) |
+| `src/atlas/globe.jsx` / `map.jsx` | globe.gl (three) globe and MapLibre map, both lazy chunks |
+| `src/atlas/rtl-plugin.js` | MapLibre RTL plugin (bundled ICU wasm) for Persian labels |
+| `src/atlas/globe-stubs.js` | aliases for three-globe's unused WebGPU/H3 layers (−1.5 MB) |
 | `scripts/build-atlas-countries.mjs` | regenerates the country dataset |
 | `test/atlas-smoke.js`, `test/atlas-fakes.js` | tests (real SQLite via `node:sqlite` + in-memory R2) |
 
@@ -79,6 +83,7 @@ Public (GET; owner sees everything, visitors see accessible data; `?share=` for 
 `/api/atlas` (overview) · `/api/atlas/trips` (filters `q, year, country, continent, city, type, status,
 favorite, companion, from, to, page, limit`) · `/api/atlas/trips/:slug` · `/api/atlas/memories` (`trip, q, mood,
 kind, tag, year, favorite, page, limit`) · `/api/atlas/memories/random?exclude=…` · `/api/atlas/memories/on-this-day?date=`
+· `/api/atlas/memories/:id` (+ prev/next in the trip) · `/api/atlas/media` (gallery: `trip, year, country, kind, page, limit`)
 · `/api/atlas/statistics` · `/api/atlas/achievements` · `/api/atlas/globe` · `/api/atlas/passport` · `/api/atlas/wishlist`.
 
 Owner (`/api/admin/atlas/…`): `overview` · `trips` POST · `trips/:id` PATCH/DELETE · `trips/:id/duplicate` ·
@@ -111,21 +116,40 @@ threshold was crossed.
 3. **Deploy:** `npm run deploy`.
 4. Open `/?page=atlas-admin` → Settings: set home country/city, then switch the public atlas on when ready.
 
-No new secrets are needed. Optional later: a MapLibre style URL (Settings → map) for Phase 2.
+No new secrets are needed. Map tiles: OpenFreeMap (`tiles.openfreemap.org`, no key, © OpenMapTiles / OpenStreetMap);
+a custom MapLibre style URL in Settings replaces it, and its origin is added to the `/atlas` CSP automatically
+(styles whose tiles/fonts live on yet another host also need that host in `security.js`).
+
+## Public site (`/atlas…`)
+
+Routes: `/atlas` (landing) · `/atlas/globe|map|gallery|timeline` (explorer; filters in the URL: `q, year, country,
+continent, type, favorite, city`) · `/atlas/trip/:slug` · `/atlas/memory/:id`. `?lang=en|fa` (saved in
+`localStorage['atlas-lang']`), theme shares `lifeos-mode` with LifeOS. `?share=<token>` is kept for the tab
+(sessionStorage) and sent with every API call.
+
+- Worker: every `/atlas…` path serves `public/atlas-app/index.html` (no login); `/atlas-app/*` is public and never
+  falls back to the LifeOS SPA. The atlas page CSP adds the tile host, `worker-src blob:` and `'wasm-unsafe-eval'`
+  (only there). `sw.js` never caches `/atlas…` or `/api/atlas…`.
+- QR code: only on a trip a visitor can see without a link (public), never with a share token.
+- Bundles: shell ≈ 85 KB gzip; globe chunk ≈ 355 KB; map chunk ≈ 305 KB + worker; both load only where used.
+- Visual details: animated coordinates, flight path, parallax cover, floating cards, count-up, view transitions,
+  geographic grid, giant city type, progress ring, boarding passes, polaroids, viewer, plane loader, scroll reveal,
+  compass, globe atmosphere, first-trip empty state, bottom sheet — all transform/opacity, off on reduced motion.
 
 ## Local development
 
 ```bash
 npm ci
-npm run build:today
+npm run build:today         # also builds the public atlas (build:atlas)
 npm run atlas:migrate        # applies migrations to the local wrangler D1
 npm start                    # wrangler dev (local D1 + local R2 simulation) on :3000
 PORT=3000 DB_PATH=/tmp/db.json node test/worker-host.js   # or: Node host, atlas in SQLite next to DB_PATH
 node test/atlas-smoke.js
 ```
 
-## Known limitations (Phase 1)
-- Location picking is by coordinates/country centroid; the interactive map picker arrives with MapLibre in Phase 2.
+## Known limitations
+- Location picking in the panel is by coordinates/country centroid (map picker: later phase).
+- Headless/old browsers without WebGL get a message and a link to the 2D map instead of the globe.
 - No server-side image processing: HEIC/very large images without a browser-made derivative stay owner-only.
 - Videos up to 95 MB per file (Worker request limit); larger files would need direct R2 uploads with S3 credentials.
 - Rate limits are per Worker isolate (in-memory), like the rest of the site.

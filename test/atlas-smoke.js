@@ -225,6 +225,32 @@ async function main() {
   check('set cover + reorder', (await call(`/api/admin/atlas/trips/${pid}`, { method: 'PATCH', sid: owner, body: { cover_media_id: mid } })).status === 200 && (await call('/api/admin/atlas/media/reorder', { method: 'PATCH', sid: owner, body: { ids: [mid] } })).status === 200);
   check('cover must belong to the owner', (await call(`/api/admin/atlas/trips/${pid}`, { method: 'PATCH', sid: owner, body: { cover_media_id: '00000000-0000-0000-0000-000000000000' } })).status === 404);
 
+  console.log('# public site: gallery, single memory, shell');
+  const gal = await call('/api/atlas/media');
+  check('gallery lists public photos with trip/memory context', gal.status === 200 && gal.json.items.length === 1 && gal.json.items[0].id === mid && gal.json.items[0].trip.slug === 'paris-in-spring' && gal.json.items[0].memory.title === 'Sunset at the Seine', gal.json);
+  check('gallery never exposes originals, keys or private-trip media', !/originals\/|"original"|MEM-SECRET/.test(JSON.stringify(gal.json)) && !gal.json.items.some(x => x.id === priv.json.id));
+  check('gallery: owner sees the private-trip photo too', (await call('/api/atlas/media', { sid: owner })).json.items.some(x => x.id === priv.json.id));
+  check('gallery filters (year/country/unknown trip)', (await call('/api/atlas/media?year=2023')).json.total === 0 && (await call('/api/atlas/media?country=FR')).json.total === 1 && (await call('/api/atlas/media?trip=nope')).status === 404);
+  const one = await call('/api/atlas/memories/' + m1.json.id);
+  check('single public memory', one.status === 200 && one.json.memory.title === 'Sunset at the Seine' && one.json.trip.slug === 'paris-in-spring' && !JSON.stringify(one.json).includes('MEM-SECRET'), one.json);
+  const m4 = await mk({ trip_id: pid, title: 'Still private', local_date: '2024-04-05' });
+  check('single memory: private memory and public memory in a private trip -> 404', (await call('/api/atlas/memories/' + m4.json.id)).status === 404 && (await call('/api/atlas/memories/' + m3.json.id)).status === 404 && (await call('/api/atlas/memories/not-a-uuid')).status === 404);
+  check('single memory: owner can open a private one', (await call('/api/atlas/memories/' + m4.json.id, { sid: owner })).status === 200);
+  check('/api/atlas carries the map style (null = OpenFreeMap default)', (await call('/api/atlas')).json.map.style_url === null);
+  const shell = await call('/atlas/trip/paris-in-spring');
+  const csp = shell.res.headers.get('content-security-policy') || '';
+  check('/atlas pages are public (no login redirect) and served as HTML', shell.status === 200 && /text\/html/.test(shell.res.headers.get('content-type')), shell.status);
+  check('atlas CSP: map tiles + blob workers + wasm only here', csp.includes('connect-src \'self\' https://tiles.openfreemap.org') && csp.includes("worker-src 'self' blob:") && csp.includes("'wasm-unsafe-eval'") && !shell.res.headers.has('x-lifeos-csp'), csp);
+  const login = await call('/design/login-page.html');
+  check('LifeOS pages keep their stricter CSP', !(login.res.headers.get('content-security-policy') || '').includes('openfreemap') && !(login.res.headers.get('content-security-policy') || '').includes('wasm'));
+  await call('/api/admin/atlas/settings', { method: 'PUT', sid: owner, body: { map_style_url: 'https://maps.example.org/style.json' } });
+  check('owner map style host joins the atlas connect-src', ((await call('/atlas')).res.headers.get('content-security-policy') || '').includes('https://maps.example.org'));
+  check('/atlas-app assets are public', (await call('/atlas-app/flags/FR.svg')).status === 200);
+  const spaEnv = { ...env, ASSETS: { fetch: async () => new Response('<!doctype html>lifeos', { status: 200, headers: { 'content-type': 'text/html' } }) } };
+  check('/atlas-app never falls back to the LifeOS SPA', (await worker.fetch(new Request('https://atlas.test/atlas-app/missing.js'), spaEnv, {})).status === 404);
+  check('/atlas without a build -> 503, not the LifeOS app', (await worker.fetch(new Request('https://atlas.test/atlas'), { ...env, ASSETS: { fetch: async () => new Response('x', { status: 404 }) } }, {})).status === 503);
+  check('POST to an atlas page -> 405', (await call('/atlas', { method: 'POST', body: {} })).status === 405);
+
   console.log('# statistics, globe, passport, achievements');
   await call('/api/admin/atlas/trips', { method: 'POST', sid: owner, body: { title: 'Shiraz', country_code: 'IR', city: 'Shiraz', start_date: '2024-04-06', end_date: '2024-04-08', visibility: 'public', is_draft: false } });
   await call('/api/admin/atlas/trips', { method: 'POST', sid: owner, body: { title: 'Future Tokyo', country_code: 'JP', city: 'Tokyo', start_date: shift(today, 60), end_date: shift(today, 70), status: 'booked' } });

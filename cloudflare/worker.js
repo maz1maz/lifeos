@@ -27,6 +27,23 @@ async function reportLink(id, env) {
   return new Response(rec.html, { headers: H });
 }
 
+// /atlas, /atlas/trip/<slug>, … → public/atlas-app/index.html. The map style host the owner chose is added to
+// this page's CSP connect-src (security.js); a style host that is not plain https is ignored.
+async function atlasShell(request, env, url) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('method not allowed', { status: 405 });
+  const r = await env.ASSETS.fetch(new Request(new URL('/atlas-app/', url), { headers: request.headers }));
+  if (r.status !== 200) return new Response('My Atlas is not built yet (npm run build:atlas).', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  let extra = '';
+  try {
+    const row = await (env.ATLAS_DB || env.DB).prepare('SELECT map_style_url FROM atlas_settings LIMIT 1').first();
+    const u = row && row.map_style_url ? new URL(row.map_style_url) : null;
+    if (u && u.protocol === 'https:' && /^[a-z0-9.-]+$/i.test(u.host)) extra = u.origin;
+  } catch (e) { /* tables not migrated yet: default map host only */ }
+  const h = new Headers({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Lifeos-Csp': 'atlas' });
+  if (extra) h.set('X-Lifeos-Csp-Connect', extra);
+  return new Response(request.method === 'HEAD' ? null : r.body, { status: 200, headers: h });
+}
+
 async function routeRequest(request, env, ctx) {
   {
     const url = new URL(request.url);
@@ -39,6 +56,16 @@ async function routeRequest(request, env, ctx) {
     // My Atlas: public reads + owner writes (lib/atlas.js enforces visibility itself), and its private media server
     if (url.pathname === '/api/atlas' || url.pathname.startsWith('/api/atlas/') || url.pathname === '/api/admin/atlas' || url.pathname.startsWith('/api/admin/atlas/')) return handleAtlas(request, env);
     if (url.pathname.startsWith('/atlas-media/')) return handleAtlasMedia(request, env);
+    // My Atlas public site: its own small bundle (public/atlas-app/, built by vite.atlas.config.mjs) — no LifeOS code,
+    // no login. Every page path serves the same shell; the app routes on the client and the API decides what is visible.
+    if (url.pathname === '/atlas' || url.pathname.startsWith('/atlas/')) return atlasShell(request, env, url);
+    if (url.pathname.startsWith('/atlas-app/')) {
+      const r = await env.ASSETS.fetch(request);
+      if (r.status !== 200 || /text\/html/i.test(r.headers.get('content-type') || '')) return new Response('not found', { status: 404 }); // never the LifeOS SPA fallback
+      const out = new Response(r.body, r);
+      if (/\/atlas-app\/assets\/.+-[A-Za-z0-9_-]{8,}\./.test(url.pathname)) out.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+      return out;
+    }
     // owner panel lives in the SPA; the login gate below still applies after the redirect
     if (/^\/admin\/atlas(\/.*)?$/.test(url.pathname)) return Response.redirect(new URL('/?page=atlas-admin', url).toString(), 302);
     if (!url.pathname.startsWith('/api/')) {
