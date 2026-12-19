@@ -4,7 +4,7 @@ Sep 26, 2026 · @Hamid reza
 
 ## مقدمه
 
-این سند از روی ۱۴۴ صفحه یادداشت دست‌نویس کلاس خصوصی زبان (جلسه‌های ۱ تا ۳۲، در دو دفترچه) تهیه شده و به‌جای ترتیب زمانی جلسات، بر اساس **موضوع** دسته‌بندی شده تا مرور و آماده‌سازی برای آیلتس ساده‌تر باشد.
+این سند از روی ۱۴۴ صفحه یادداشت دست‌نویس کلاس خصوصی زبان (جلسه‌های ۱ تا ۳۳، در دو دفترچه) تهیه شده و به‌جای ترتیب زمانی جلسات، بر اساس **موضوع** دسته‌بندی شده تا مرور و آماده‌سازی برای آیلتس ساده‌تر باشد.
 
 ساختار سند:
 
@@ -1584,7 +1584,7 @@ traffic غیرقابل‌شمارش (U) است: "There is a lot of traffic." (ن
 
 **نکته آیلتس (Topic):** "I usually watch films with my sister because we like the same kind of films — mostly comedies and award-winning dramas. We read a review of the film before we choose."
 
-## جلسه ۳۲ (ترم تازه — جلسهٔ ۲): شهر من، زندگی شهری و collocation موسیقی
+## جلسه ۳۲ (ترم تازه — جلسهٔ ۲): شهر من، زندگی شهری، سفارش در رستوران و collocation موسیقی
 
 **برنامهٔ جلسه:** ۱) Collocation — ۲) Voc 35 — ۳) Story 1 — ۴) Topic — ۵) Listen Here, Unit 2 — ۶) Writing (۵۰ کلمه). جلسهٔ بعد: پنجشنبه ۲۶ آذر ۱۴۰۵، ساعت ۱۲ تا ۱:۳۰.
 
@@ -1687,3 +1687,142 @@ traffic غیرقابل‌شمارش (U) است: "There is a lot of traffic." (ن
 | a piece of music | /piːs/ | یک قطعه موسیقی | It's a beautiful piece of music. |
 
 **نکته:** folk را /foʊk/ تلفظ کن (حرف l خوانده نمی‌شود)؛ live در live music هم /laɪv/ است.
+
+### سفارش در رستوران — Unit 8 (Student's Book)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| take an order | /teɪk ən ˈɔːrdər/ | سفارش گرفتن | The waiter took our order. |
+| appetizer {Am.} = starter {Br.} | /ˈæpɪtaɪzər/ | پیش‌غذا | Would you like an appetizer? |
+| main dish | /meɪn dɪʃ/ | غذای اصلی | For the main dish, I'll have steak. |
+| side dish | /saɪd dɪʃ/ | غذای جانبی، دورچین | Mashed potatoes as a side dish. |
+| dessert (n.) | /dɪˈzɜːrt/ | دسر | Vanilla ice cream for dessert. |
+| another minute | /əˈnʌðər ˈmɪnɪt/ | یک دقیقهٔ دیگر | Can we have another minute to decide? |
+| item (n.) | /ˈaɪtəm/ | قلم، مورد (در منو) | There are ten items on the menu. |
+| add (v.) | /æd/ | اضافه کردن | Can I add a salad? |
+| category (n.) | /ˈkætəɡɔːri/ | دسته، طبقه | Desserts are the last category on the menu. |
+| menu (n.) | /ˈmenjuː/ | منو | Can I see the menu? |
+| fried chicken | /fraɪd ˈtʃɪkɪn/ | مرغ سرخ‌شده | I'll have the fried chicken. |
+| grilled chicken | /ɡrɪld ˈtʃɪkɪn/ | مرغ کبابی | Grilled chicken with salad. |
+| roast beef | /roʊst biːf/ | گوشت گاو بریان | Roast beef and vegetables. |
+| baked fish | /beɪkt fɪʃ/ | ماهی پخته در فر | The baked fish is delicious. |
+| lamb (n.) | /læm/ | گوشت بره | Lamb with rice, please. |
+| steak (n.) | /steɪk/ | استیک | How would you like your steak? |
+| lasagna (n.) | /ləˈzɑːnjə/ | لازانیا (غذای ایتالیایی) | I'll have the lasagna. |
+| shrimp cocktail | /ʃrɪmp ˈkɒkteɪl/ | کوکتل میگو (پیش‌غذای میگو و سس) | A shrimp cocktail to start. |
+| crab (n.) | /kræb/ | خرچنگ | Crab salad, please. |
+| spinach dip | /ˈspɪnɪdʒ dɪp/ | دیپ اسفناج (سس غلیظ، شبیه بورانی) | Chips with spinach dip. |
+| spring roll = egg roll | /sprɪŋ roʊl/ | اسپرینگ رول (پیش‌غذای چینی) | We ordered spring rolls. |
+| steamed rice | /stiːmd raɪs/ | برنج دم‌کرده (بخارپز) | Chicken curry with steamed rice. |
+| mashed potatoes | /mæʃt pəˈteɪtoʊz/ | پورهٔ سیب‌زمینی | Steak with mashed potatoes. |
+| onion rings | /ˈʌnjən rɪŋz/ | پیاز حلقه‌ای سوخاری | A side of onion rings. |
+| tortilla chips | /tɔːrˈtiːə tʃɪps/ | چیپس نان ذرت (غذای مکزیکی) | Tortilla chips and salsa. |
+| salsa (n.) — sauce | /ˈsælsə/ | سالسا — سس | Mexican food is often served with salsa. |
+| raw (adj.) | /rɔː/ | خام | Sushi uses raw fish. |
+| vanilla (n.) | /vəˈnɪlə/ | وانیل | Vanilla ice cream, please. |
+| soda (n.) | /ˈsoʊdə/ | نوشابهٔ گازدار، سودا | A soda, please. |
+| lemonade (n.) | /ˌleməˈneɪd/ | لیموناد، شربت آبلیمو | A glass of lemonade. |
+| iced tea / peach iced tea | /aɪst tiː/ | چای سرد (با یخ) / چای سرد هلو | I'd like a peach iced tea. |
+| pretty (adv.) | /ˈprɪti/ | ۱) نسبتاً (= fairly) ۲) خیلی (= very) | The food was pretty good. |
+| I'm saving room for dessert. | /ruːm/ | جا برای دسر نگه می‌دارم | No starter, thanks — I'm saving room for dessert. |
+
+**مکالمه نمونه:** "Are you ready to order?" — "Can we have another minute?" … "I'll have the spinach dip as an appetizer, then the grilled chicken with a side dish of mashed potatoes. No dessert for me — well, actually, I'm saving room for dessert!"
+
+## جلسه ۳۳ (ترم تازه — جلسهٔ ۳): روستا، خرید و collocation زندگی
+
+### Collocation: life (زندگی)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| lose your life | /luːz/ | جان باختن | Many people lost their lives in the earthquake. |
+| risk your life | /rɪsk/ | جان خود را به خطر انداختن | Firefighters risk their lives every day. |
+| save your life | /seɪv/ | جان کسی را نجات دادن | The doctor saved his life. |
+| take your own life | /teɪk jɔːr oʊn laɪf/ | خودکشی کردن | (formal, used in the news) |
+| commit suicide | /kəˈmɪt ˈsuːɪsaɪd/ | خودکشی کردن | (formal) |
+| an easy life | /ˈiːzi/ | یک زندگی راحت | He doesn't have an easy life. |
+| a new life | /njuː/ | یک زندگی تازه | They started a new life in Canada. |
+| your private life | /ˈpraɪvət/ | زندگی خصوصی | Famous people have little private life. |
+| your social life | /ˈsoʊʃl/ | زندگی اجتماعی | Since I started work, I have no social life. |
+| everyday life | /ˈevrideɪ/ | زندگی روزمره | Phones are part of everyday life. |
+| the quality of life | /ˈkwɒləti/ | کیفیت زندگی | The quality of life in small towns is better. |
+
+### روستا و حومه — Voc 36 (A)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| countryside (n.) | /ˈkʌntrisaɪd/ | حومهٔ شهر، روستا (طبیعت بیرون شهر) | I love walking in the countryside. |
+| farm (n.) — farmer | /fɑːrm/ — /ˈfɑːrmər/ | مزرعه — کشاورز | My uncle has a farm; he's a farmer. |
+| wood (n.) — walnut wood | /wʊd/ | ۱) چوب ۲) جنگل کوچک — چوب گردو | This table is made of walnut wood. / We walked through the wood. |
+| hill (n.) | /hɪl/ | تپه | The village is on a hill. |
+| valley (n.) | /ˈvæli/ | دره | A river runs through the valley. |
+| field (n.) — a field of wheat | /fiːld/ | زمین زراعی، کشتزار — گندم‌زار | There's a field of wheat behind the house. |
+| lake (n.) | /leɪk/ | دریاچه | We swam in the lake. |
+| grass (n.) | /ɡrɑːs/ | چمن، علف | The cows are eating grass. |
+| path (n.) | /pɑːθ/ | راه باریک، مسیر | Follow the path to the river. |
+| own (v.) = have | /oʊn/ | مالک بودن، صاحب چیزی بودن | They own a big farm. |
+| grow (v.) | /ɡroʊ/ | کاشتن، پرورش دادن؛ رشد کردن | We grow tomatoes in the garden. |
+| crop (n.) (C) | /krɒp/ | محصول (کشاورزی) | Wheat is the main crop here. |
+
+### زندگی در روستا — Voc 36 (B)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| alone (adv.) | /əˈloʊn/ | به‌تنهایی | He lives alone. |
+| lonely (adj.) | /ˈloʊnli/ | تنها (و غمگین)، بی‌کس، غریب | She feels lonely in the big city. |
+| vegetables (n.) (C) | /ˈvedʒtəblz/ | سبزیجات | They grow their own vegetables. |
+| fresh food | /freʃ fuːd/ | غذای تازه | In the countryside you get fresh food. |
+| health (n.) — healthy (adj.) | /helθ/ — /ˈhelθi/ | سلامت — سالم | Country life is good for your health. |
+| public transport | /ˈpʌblɪk ˈtrænspɔːrt/ | حمل‌ونقل عمومی | Public transport is terrible in the village. |
+| terrible ≠ wonderful (adj.) | /ˈterəbl/ ≠ /ˈwʌndərfl/ | افتضاح ≠ عالی | The weather was terrible. |
+| look after = take care of | /lʊk ˈɑːftər/ | مراقبت کردن از | She looks after her grandmother. |
+| ride a bike | /raɪd ə baɪk/ | دوچرخه‌سواری کردن | Children ride bikes in the village. |
+
+**alone ≠ lonely:** alone یعنی «بی‌کس کنارت» (خبری است، لزوماً بد نیست): "I live alone and I love it." — lonely یعنی «احساس تنهایی و غم»: "I live alone, but I'm never lonely."
+
+### خرید — Voc 37 (A)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| shop (v.) | /ʃɒp/ | خرید کردن | I shop online. |
+| market (n.) | /ˈmɑːrkɪt/ | بازار | We buy fruit at the market. |
+| stall (n.) — a coffee stall | /stɔːl/ | دکه، غرفه — دکهٔ قهوه‌فروشی | There's a coffee stall at the station. |
+| outdoors ≠ indoors (adv.) | /ˌaʊtˈdɔːrz/ ≠ /ˌɪnˈdɔːrz/ | در فضای باز ≠ سرپوشیده | The market is outdoors. |
+| shopping centre {Br.} = mall {Am.} | /ˈʃɒpɪŋ ˈsentər/ | مرکز خرید | Let's meet at the shopping centre. |
+| department store | /dɪˈpɑːrtmənt stɔːr/ | فروشگاه بزرگ چندبخشی | Harrods is a famous department store. |
+| hypermarket (n.) | /ˈhaɪpərmɑːrkɪt/ | هایپرمارکت، فروشگاه خیلی بزرگ | We do our weekly shopping at the hypermarket. |
+| butcher's (n.) | /ˈbʊtʃərz/ | قصابی | Get some meat from the butcher's. |
+| baker's (n.) | /ˈbeɪkərz/ | نانوایی | I buy bread at the baker's. |
+| chemist's {Br.} = pharmacy | /ˈkemɪsts/ | داروخانه | You can buy aspirin at the chemist's. |
+| delicatessen (deli) (n.) | /ˌdelɪkəˈtesn/ | اغذیه‌فروشی (غذای آماده و خاص) | The delicatessen sells cheese and ham. |
+| newsagent's = paper shop | /ˈnjuːzeɪdʒənts/ | روزنامه‌فروشی (و دکهٔ مطبوعات) | I buy a paper at the newsagent's. |
+| cigarettes (n.) | /ˌsɪɡəˈrets/ | سیگار | The newsagent's sells cigarettes. |
+| ham (n.) | /hæm/ | ژامبون | A ham sandwich, please. |
+| aspirin (n.) | /ˈæsprɪn/ | آسپرین | Take an aspirin for your headache. |
+| soap (n.) | /soʊp/ | صابون | We need a bar of soap. |
+| furniture (n.) (U) | /ˈfɜːrnɪtʃər/ | اسباب و اثاثیه، مبلمان | We bought some new furniture. |
+| perfume (n.) | /ˈpɜːrfjuːm/ | عطر | She always wears expensive perfume. |
+
+**butcher's / baker's / chemist's:** ‎'s در اینجا یعنی «مغازهٔ …» (butcher's shop). — furniture غیرقابل‌شمارش است: "some furniture" یا "a piece of furniture" (نه "furnitures").
+
+### عادت‌های خرید — Voc 37 (B)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| habits (n.) | /ˈhæbɪts/ | عادت‌ها | What are your shopping habits? |
+| convenient (adj.) | /kənˈviːniənt/ | مناسب، راحت | The supermarket is very convenient. |
+| get (v.) = buy | /ɡet/ | خریدن، گرفتن | I need to get some milk. |
+| go shopping | /ɡoʊ ˈʃɒpɪŋ/ | به خرید رفتن (اغلب برای تفریح) | Let's go shopping on Friday. |
+| do the shopping | /duː ðə ˈʃɒpɪŋ/ | خرید (روزمرهٔ خانه) را انجام دادن | I do the shopping on Saturdays. |
+| quiet ≠ busy (adj.) | /ˈkwaɪət/ ≠ /ˈbɪzi/ | خلوت، آرام ≠ شلوغ | The shop is quiet in the morning. |
+| queue (n./v.) | /kjuː/ | صف؛ صف ایستادن | There's a long queue at the checkout. |
+| checkout (n.) | /ˈtʃekaʊt/ | صندوق پرداخت | Pay at the checkout. |
+| choose – chose – chosen (v.) | /tʃuːz/ – /tʃoʊz/ | انتخاب کردن | I chose the blue one. |
+| different (adj.) — difference (n.) | /ˈdɪfrənt/ — /ˈdɪfrəns/ | متفاوت — تفاوت | What's the difference? |
+| prefer (v.) | /prɪˈfɜːr/ | ترجیح دادن | I prefer small shops. |
+| friendlier (adj.) | /ˈfrendliər/ | دوستانه‌تر، صمیمی‌تر | Small shops are friendlier. |
+| fill (v.) | /fɪl/ | پر کردن | Fill the basket with fruit. |
+| basket (n.) | /ˈbɑːskɪt/ | سبد | Take a basket. |
+| trolley {Br.} = cart {Am.} (n.) | /ˈtrɒli/ | چرخ خرید | We filled the trolley with food. |
+| deliver (v.) | /dɪˈlɪvər/ | تحویل دادن، رساندن | They deliver free of charge. |
+
+**نکته آیلتس (Part 1 — Shopping):** "I prefer small shops because they're friendlier, but the hypermarket is more convenient. I usually do the shopping online and they deliver it the same day."
