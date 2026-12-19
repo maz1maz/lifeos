@@ -119,6 +119,10 @@ async function main() {
   check('public trip still hidden while the public atlas is switched off', anon.json.items.length === 0);
   const set = await call('/api/admin/atlas/settings', { method: 'PUT', sid: owner, body: { public_enabled: true, home_country: 'IR', home_city: 'Tehran', home_lat: 35.6892, home_lng: 51.389 } });
   check('settings saved', set.status === 200 && set.json.settings.public_enabled === 1, set.json);
+  const sw = await call('/api/admin/atlas/settings', { method: 'PATCH', sid: owner, body: { public_enabled: false } });
+  check('public switch alone saves and keeps home city', sw.status === 200 && sw.json.settings.public_enabled === 0 && sw.json.settings.home_city === 'Tehran', sw.json);
+  check('switching off hides public trips again', (await call('/api/atlas/trips')).json.items.length === 0);
+  await call('/api/admin/atlas/settings', { method: 'PATCH', sid: owner, body: { public_enabled: true } });
   anon = await call('/api/atlas/trips');
   const ap = anon.json.items[0];
   check('public trip visible to anonymous visitors', anon.json.items.length === 1 && ap.slug === 'paris-in-spring');

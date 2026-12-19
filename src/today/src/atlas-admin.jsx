@@ -72,7 +72,7 @@ function PlaceSearch({ label, value, place, onPick, onText, placeholder, wide = 
     else if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
   };
   const found = place && place.lat != null && place.lat !== '';
-  const note = state === 'busy' ? 'در حال جست‌وجو…' : state === 'none' ? 'پیدا نشد؛ املای دیگری (فارسی یا انگلیسی) را امتحان کن.' : state === 'err' ? 'جست‌وجو در دسترس نیست؛ از «جزئیات بیشتر» دستی وارد کن.' : found ? `${place.country_code ? flag(place.country_code) + ' ' + countryFa(place.country_code) + ' · ' : ''}روی نقشه ثبت شد ✓` : 'نام شهر را بنویس و از فهرست انتخاب کن.';
+  const note = state === 'busy' ? 'در حال جست‌وجو…' : state === 'none' ? 'پیدا نشد؛ املای دیگری (فارسی یا انگلیسی) را امتحان کن.' : state === 'err' ? 'جست‌وجو در دسترس نیست؛ از «جزئیات بیشتر» دستی وارد کن.' : found ? `${place.country_code ? flag(place.country_code) + ' ' + countryFa(place.country_code) + '، ' : ''}روی نقشه ثبت شد ✓` : 'نام شهر را بنویس و از فهرست انتخاب کن.';
   return <div className={`at-field at-place ${wide ? 'wide' : ''}`}>
     <span id={id + '-l'}>{label}</span>
     <div className="at-place-box">
@@ -508,6 +508,13 @@ function WishlistTab({ startNew, clearStart }) {
 
 function SettingsTab({ reload }) {
   const [s, setS] = useState(null), [msg, setMsg] = useState(''), [links, setLinks] = useState([]);
+  const [pubMsg, setPubMsg] = useState('');
+  // the public switch saves on its own, so it cannot be left on-screen but unsaved
+  const togglePublic = async v => {
+    setS(x => ({ ...x, public_enabled: v })); setPubMsg('در حال ذخیره…');
+    try { await api('/api/admin/atlas/settings', { method: 'PATCH', body: JSON.stringify({ public_enabled: v }) }); setPubMsg(v ? 'ذخیره شد ✓ سایت عمومی روشن است.' : 'ذخیره شد ✓ سایت عمومی خاموش است.'); reload(); }
+    catch (e) { setS(x => ({ ...x, public_enabled: !v })); setPubMsg('ذخیره نشد: ' + e.message); }
+  };
   const load = () => { api('/api/admin/atlas/settings').then(r => setS(r.settings)); api('/api/admin/atlas/share-links').then(r => setLinks(r.items)); };
   useEffect(load, []);
   if (!s) return <p className="lf-empty">در حال دریافت…</p>;
@@ -519,7 +526,8 @@ function SettingsTab({ reload }) {
   };
   return <div className="at-settings">
     <section className="lf-card"><h2>اطلس عمومی</h2>
-      <Toggle on={s.public_enabled} onChange={v => set({ public_enabled: v })} label="نمایش سفرهای «عمومی» برای همه" hint="خاموش = هیچ‌چیز بیرون دیده نمی‌شود، حتی سفرهای عمومی" />
+      <Toggle on={s.public_enabled} onChange={togglePublic} label="نمایش سفرهای «عمومی» برای همه" hint="خاموش = هیچ‌چیز بیرون دیده نمی‌شود، حتی سفرهای عمومی؛ با یک لمس ذخیره می‌شود" />
+      {pubMsg ? <p className={`at-msg ${/✓/.test(pubMsg) ? 'ok' : 'bad'}`} role="status">{pubMsg}</p> : null}
     </section>
     <section className="lf-card at-grid"><h2 className="wide">خانه</h2>
       <PlaceSearch label="شهر خانه" value={s.home_city} place={{ country_code: s.home_country, lat: s.home_lat }} placeholder="مثلاً: تهران" onText={x => set({ home_city: x, home_lat: null, home_lng: null })} onPick={p => set({ home_city: p.name, home_country: p.country_code, home_lat: p.lat, home_lng: p.lng, ...(p.timezone ? { timezone: p.timezone } : {}) })} />
