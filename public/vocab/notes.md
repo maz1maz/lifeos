@@ -1472,9 +1472,9 @@ traffic غیرقابل‌شمارش (U) است: "There is a lot of traffic." (ن
 
 **تلفظ‌های نزدیک:** **whether** /ˈweðər/ (آیا) و **weather** /ˈweðər/ (آب‌وهوا) هم‌آوا هستند؛ ولی **water** /ˈwɔːtər/ (آب) فرق دارد. مثال: "I don't know whether the weather will be good."
 
-## جلسه ۳۱ (ترم تازه — جلسهٔ ۱): رستوران‌ها، علائم، کشور و collocation فیلم
+## جلسه ۳۱: رستوران‌ها، علائم، کشور و collocation فیلم
 
-**برنامهٔ ترم:** ۱) Collocation — ۲) Voc 33 و 34 — ۳) Topic — ۴) Story. جلسه‌ها: پنجشنبه‌ها ساعت ۱۲ تا ۱:۳۰.
+**برنامهٔ جلسه‌ها:** ۱) Collocation — ۲) Voc 33 و 34 — ۳) Topic — ۴) Story. جلسه‌ها: پنجشنبه‌ها ساعت ۱۲ تا ۱:۳۰.
 
 ### واژه‌های آزاد و تلفظ
 
@@ -1584,7 +1584,7 @@ traffic غیرقابل‌شمارش (U) است: "There is a lot of traffic." (ن
 
 **نکته آیلتس (Topic):** "I usually watch films with my sister because we like the same kind of films — mostly comedies and award-winning dramas. We read a review of the film before we choose."
 
-## جلسه ۳۲ (ترم تازه — جلسهٔ ۲): شهر من، زندگی شهری، سفارش در رستوران و collocation موسیقی
+## جلسه ۳۲: شهر من، زندگی شهری، سفارش در رستوران و collocation موسیقی
 
 **برنامهٔ جلسه:** ۱) Collocation — ۲) Voc 35 — ۳) Story 1 — ۴) Topic — ۵) Listen Here, Unit 2 — ۶) Writing (۵۰ کلمه). جلسهٔ بعد: پنجشنبه ۲۶ آذر ۱۴۰۵، ساعت ۱۲ تا ۱:۳۰.
 
@@ -1728,7 +1728,7 @@ traffic غیرقابل‌شمارش (U) است: "There is a lot of traffic." (ن
 
 **مکالمه نمونه:** "Are you ready to order?" — "Can we have another minute?" … "I'll have the spinach dip as an appetizer, then the grilled chicken with a side dish of mashed potatoes. No dessert for me — well, actually, I'm saving room for dessert!"
 
-## جلسه ۳۳ (ترم تازه — جلسهٔ ۳): روستا، خرید و collocation زندگی
+## جلسه ۳۳: روستا، خرید و collocation زندگی
 
 ### Collocation: life (زندگی)
 
