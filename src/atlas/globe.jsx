@@ -1,33 +1,20 @@
-// 3D globe (globe.gl / three, MIT) — loaded lazily. Countries from world-atlas 110m (Natural Earth, public domain).
+// 3D globe (globe.gl / three, MIT) — loaded lazily. Real Earth (NASA Blue Marble, clouds, stars: cinematic.js);
+// countries from world-atlas 110m (Natural Earth, public domain) as a soft tint over the imagery.
 // Visited / wishlist / other countries, city pins with floating cards, recorded routes as animated arcs,
 // auto-rotate that pauses on interaction, offscreen and in hidden tabs; WebGL fallback; reduced motion respected.
 import { useEffect, useRef, useState } from 'react';
 import Globe from 'globe.gl';
-import { MeshPhongMaterial, Color } from 'three';
+import { createCinematicEarth } from './cinematic.js';
 import { feature } from 'topojson-client';
 import world from 'world-atlas/countries-110m.json';
 import { RotateCcw, Route, Heart, Tags, Pause, Play, Maximize2, Minimize2, Map as MapIcon } from 'lucide-react';
 import { useI18n, NUMERIC_TO_A2 } from './i18n.js';
-import { navigate, reducedMotion, hasWebGL, cssVar } from './api.js';
+import { navigate, reducedMotion, hasWebGL } from './api.js';
 import { fmtCoord, A } from './ui.jsx';
 
 const FEATURES = feature(world, world.objects.countries).features.map(f => ({ ...f, code: NUMERIC_TO_A2.get(f.id) || (f.properties.name === 'Kosovo' ? 'XK' : null) }));
 const IDLE_MS = 9000;
 
-function palette() {
-  const light = document.documentElement.dataset.mode === 'light';
-  const accent = cssVar('--g-accent', '#d8a44c');
-  return {
-    light, accent,
-    ocean: light ? '#e9e4da' : '#0f1013',
-    land: light ? 'rgba(120,108,90,.28)' : 'rgba(255,255,255,.075)',
-    stroke: light ? 'rgba(60,50,35,.25)' : 'rgba(255,255,255,.12)',
-    visited: accent,
-    wish: light ? 'rgba(168,116,30,.30)' : 'rgba(216,164,76,.26)',
-    atmo: accent,
-  };
-}
-const hexA = (hex, a) => { const c = new Color(hex); return `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},${a})`; };
 
 export default function AtlasGlobe({ data, slugs, compact = false, height, query = '' }) {
   const i = useI18n(), { t } = i;
@@ -40,17 +27,16 @@ export default function AtlasGlobe({ data, slugs, compact = false, height, query
   const spinRef = useRef(spin); spinRef.current = spin;
   const vm = useRef(new Map()), ws = useRef(new Set()), hoverRef = useRef(null);
   vm.current = new Map((data?.visited_countries || []).map(c => [c.code, c]));
-  ws.current = new Set(data?.wishlist_countries || []);
+  ws.current = new Set(layers.wish ? data?.wishlist_countries || [] : []);
 
   // build once
   useEffect(() => {
     if (!ok || !host.current) return;
-    const p = palette();
     const globe = new Globe(host.current, { animateIn: !reducedMotion(), rendererConfig: { antialias: true, alpha: true, powerPreference: 'low-power' } });
     g.current = globe;
-    globe.backgroundColor('rgba(0,0,0,0)').showAtmosphere(true).atmosphereColor(p.atmo).atmosphereAltitude(0.17)
-      .globeMaterial(new MeshPhongMaterial({ color: p.ocean, shininess: 4, transparent: false }))
-      .polygonsTransitionDuration(reducedMotion() ? 0 : 400).htmlTransitionDuration(0).arcsTransitionDuration(reducedMotion() ? 0 : 900)
+    globe.backgroundColor('rgba(0,0,0,0)');
+    const cinematic = createCinematicEarth(globe, { reducedMotion: reducedMotion() });
+    globe.polygonsTransitionDuration(reducedMotion() ? 0 : 650).htmlTransitionDuration(0).arcsTransitionDuration(reducedMotion() ? 0 : 1200)
       .htmlElementVisibilityModifier((el, vis) => { el.classList.toggle('hidden', !vis); });
     const c = globe.controls();
     c.autoRotate = spinRef.current; c.autoRotateSpeed = 0.32; c.enableDamping = true; c.dampingFactor = 0.08; c.minDistance = 160; c.maxDistance = 520;
@@ -68,23 +54,23 @@ export default function AtlasGlobe({ data, slugs, compact = false, height, query
     let onScreen = true;
     const io = new IntersectionObserver(es => { onScreen = es[0].isIntersecting; sync(); }, { threshold: 0.02 });
     io.observe(host.current);
-    const sync = () => { if (onScreen && !document.hidden) globe.resumeAnimation(); else globe.pauseAnimation(); };
+    const sync = () => { if (onScreen && !document.hidden) { globe.resumeAnimation(); cinematic.resume(); } else { globe.pauseAnimation(); cinematic.pause(); } };
     document.addEventListener('visibilitychange', sync);
     // theme switch → recolour
     const mo = new MutationObserver(() => recolour());
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode'] });
-    return () => { ro.disconnect(); io.disconnect(); mo.disconnect(); document.removeEventListener('visibilitychange', sync); clearTimeout(idle.current); try { globe._destructor(); } catch (e) {} if (host.current) host.current.textContent = ''; g.current = null; };
+    return () => { ro.disconnect(); io.disconnect(); mo.disconnect(); document.removeEventListener('visibilitychange', sync); clearTimeout(idle.current); cinematic.dispose(); try { globe._destructor(); } catch (e) {} if (host.current) host.current.textContent = ''; g.current = null; };
   }, [ok]);
 
   function recolour() {
     const globe = g.current; if (!globe) return;
-    const p = palette();
-    globe.globeMaterial().color = new Color(p.ocean);
-    globe.atmosphereColor(p.atmo);
-    const visitedMap = vm.current, wishSet = ws.current;
-    globe.polygonCapColor(f => visitedMap.has(f.code) ? hexA(p.visited, f === hoverRef.current ? 0.95 : 0.72) : wishSet.has(f.code) ? p.wish : f === hoverRef.current ? hexA(p.accent, 0.18) : p.land)
-      .polygonSideColor(() => 'rgba(0,0,0,0)').polygonStrokeColor(() => p.stroke)
-      .polygonAltitude(f => (f === hoverRef.current ? 0.022 : visitedMap.has(f.code) ? 0.011 : 0.006));
+    // a layer of memories over the real Earth: warm gold where you have been, sea-glass for the wishlist
+    const visitedMap = vm.current, wishSet = ws.current, hov = f => f === hoverRef.current;
+    globe.polygonCapColor(f => visitedMap.has(f.code) ? (hov(f) ? 'rgba(255,215,145,0.48)' : 'rgba(225,179,105,0.24)')
+        : wishSet.has(f.code) ? (hov(f) ? 'rgba(126,222,216,0.28)' : 'rgba(126,222,216,0.12)') : hov(f) ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.006)')
+      .polygonStrokeColor(f => hov(f) ? 'rgba(255,239,196,0.95)' : visitedMap.has(f.code) ? 'rgba(244,203,137,0.7)' : wishSet.has(f.code) ? 'rgba(129,221,218,0.55)' : 'rgba(198,222,255,0.14)')
+      .polygonSideColor(() => 'rgba(0,0,0,0)')
+      .polygonAltitude(f => (hov(f) ? 0.008 : visitedMap.has(f.code) ? 0.005 : 0.0035));
   }
 
   // data layers
@@ -103,10 +89,13 @@ export default function AtlasGlobe({ data, slugs, compact = false, height, query
     declutter([...cities, ...wish]);
     globe.htmlElementsData([...cities, ...wish]).htmlLat('lat').htmlLng('lng').htmlAltitude(0.016).htmlElement(d => marker(d, i, t));
     const routes = layers.routes ? (data.routes || []).filter(r => !slugs || slugs.has(r.trip_slug)) : [];
-    const p = palette(), still = reducedMotion();
+    const still = reducedMotion();
+    // travelled: warm gold → pearl → ice; planned: translucent sea-glass. Low arcs, long ones move slower.
     globe.arcsData(routes).arcStartLat(r => r.from.lat).arcStartLng(r => r.from.lng).arcEndLat(r => r.to.lat).arcEndLng(r => r.to.lng)
-      .arcColor(r => (r.planned ? [hexA(p.accent, 0.25), hexA(p.accent, 0.5)] : [hexA(p.accent, 0.35), p.accent])).arcStroke(0.45).arcAltitudeAutoScale(0.42)
-      .arcDashLength(still ? 1 : 0.45).arcDashGap(still ? 0 : 0.18).arcDashInitialGap(r => (still ? 0 : (r.distance_km % 7) / 7)).arcDashAnimateTime(still ? 0 : 2800);
+      .arcColor(r => (r.planned ? ['rgba(120,215,209,0.2)', 'rgba(149,236,229,0.65)'] : ['rgba(224,172,91,0.6)', 'rgba(255,238,192,0.98)', 'rgba(168,222,255,0.85)']))
+      .arcStroke(r => (r.planned ? 0.2 : 0.32)).arcAltitudeAutoScale(0.26).arcCurveResolution(96).arcCircularResolution(8)
+      .arcDashLength(still ? 1 : 0.62).arcDashGap(still ? 0 : 0.17).arcDashInitialGap(r => (still ? 0 : ((r.distance_km || 0) % 13) / 13))
+      .arcDashAnimateTime(r => (still ? 0 : Math.min(8500, 3800 + (r.distance_km || 0) * 0.28)));
   }, [data, slugs, layers.routes, layers.wish, i.lang]);
 
   useEffect(() => { const c = g.current && g.current.controls(); if (c) c.autoRotate = spin; }, [spin]);

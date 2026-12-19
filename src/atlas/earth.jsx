@@ -1,6 +1,7 @@
 // Zoomable Earth (MapLibre GL globe projection, BSD-3) — one surface from space down to streets.
-// Colourful OpenFreeMap "liberty" vector style (© OpenStreetMap contributors) with country, province and city detail;
-// visited countries painted in their own colours (world-atlas 50m, Natural Earth, public domain), wishlist outlined,
+// From space: NASA Blue Marble imagery (public domain, self-hosted tiles in /atlas-app/earth/tiles) under a deep-blue
+// atmosphere; zooming in it fades into the OpenFreeMap "liberty" vector style (© OpenStreetMap contributors) with
+// country, province and city detail. Visited countries get a soft tint (world-atlas 50m, Natural Earth), wishlist outlined,
 // city pins with labels, recorded routes as great-circle arcs with moving dashes, a zoom-level breadcrumb,
 // globe ↔ flat switch, auto-rotate that pauses on interaction, and the journey replay (Phase 4).
 import { useEffect, useRef, useState, useCallback } from 'react';
@@ -10,13 +11,15 @@ import { RotateCcw, Route, Heart, Tags, Pause, Play, Maximize2, Minimize2, Plus,
 import { useI18n, NUMERIC_TO_A2 } from './i18n.js';
 import { navigate, reducedMotion, hasWebGL, seeded } from './api.js';
 import { A } from './ui.jsx';
-import maplibregl, { ensureRtl, localise, OFM, arc } from './mapcore.js';
+import maplibregl, { ensureRtl, localise, OFM, arc, bearingBetween, earthQuality, easeInOutCubic } from './mapcore.js';
 
 const COUNTRIES = feature(world, world.objects.countries).features.map(f => ({ ...f, properties: { ...f.properties, code: NUMERIC_TO_A2.get(f.id) || (f.properties.name === 'Kosovo' ? 'XK' : '') } }));
-const COLORS = ['#ff6b6b', '#ff922b', '#fcc419', '#51cf66', '#20c997', '#22b8cf', '#4dabf7', '#748ffc', '#cc5de8', '#f06595'];
+// calm, natural tints that sit on real imagery instead of hiding it
+const COLORS = ['#D9B477', '#73B9B1', '#85ACD1', '#B79ACB', '#D58F80', '#96B88A', '#C9A88A', '#72B9CD', '#D0BF88', '#B18D9C'];
 const colorOf = code => COLORS[Math.floor(seeded('c:' + code) * COLORS.length)];
-const ROUTE_A = '#ffd43b', ROUTE_B = '#f06595';
-const IDLE_MS = 9000, OWN = ['ea-countries', 'ea-routes', 'ea-cities', 'ea-wish', 'ea-trail', 'ea-plane'];
+const ROUTE_A = '#E8B969', ROUTE_M = '#FFF0C5', ROUTE_B = '#9DDFFF', GOLD = '#e4b66a', WISH = '#9adbd5';
+const IDLE_MS = 9000, OWN = ['ea-countries', 'ea-routes', 'ea-cities', 'ea-wish', 'ea-trail', 'ea-plane', 'ea-sat'];
+const SAT_TILES = '/atlas-app/earth/tiles/{z}/{x}/{y}.webp';
 const HOME_CENTER = [53, 28];
 // zoom at which the globe fills ~82% of the smaller side (globe diameter ≈ 155·2^z px)
 const homeZoom = el => { const r = el ? el.getBoundingClientRect() : { width: 600, height: 600 }; return Math.max(0.6, Math.min(2.6, Math.log2(0.82 * Math.min(r.width, r.height) / 155))); };
@@ -46,6 +49,7 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
   const [hover, setHover] = useState(null);
   const [show, setShow] = useState(null); // replay state for the overlay
   const spinRef = useRef(spin); spinRef.current = spin;
+  const globeRef = useRef(globe); globeRef.current = globe;
   const busy = useRef(false); // user or replay is driving the camera
   const latest = useRef({}); latest.current = { data, slugs, layers };
 
@@ -55,16 +59,18 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
     ensureRtl();
     let m;
     try {
-      m = new maplibregl.Map({ container: host.current, style: OFM + 'liberty', center: HOME_CENTER, zoom: homeZoom(host.current), attributionControl: false, maxPitch: 60, fadeDuration: reducedMotion() ? 0 : 250, renderWorldCopies: false });
+      m = new maplibregl.Map({ container: host.current, style: OFM + 'liberty', center: HOME_CENTER, zoom: homeZoom(host.current), attributionControl: false, maxPitch: 60, fadeDuration: reducedMotion() ? 0 : 250, renderWorldCopies: false, pixelRatio: earthQuality().pixelRatio });
     } catch (e) { setFailed(true); return; }
     map.current = m;
     m.addControl(new maplibregl.AttributionControl({ compact: true }), i.dir === 'rtl' ? 'bottom-left' : 'bottom-right');
     m.once('load', () => { const a = host.current && host.current.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show'); if (a) a.classList.remove('maplibregl-compact-show'); });
-    m.on('error', e => { if (e && e.error && /style|Failed to fetch/i.test(String(e.error.message || '')) && !m.isStyleLoaded()) setFailed(true); });
+    // only a missing base style is fatal; a failed tile, glyph or the imagery just leaves that piece out
+    m.on('error', e => { if (e && e.error && !e.sourceId && !e.tile && /style/i.test(String(e.error.message || '')) && !m.isStyleLoaded()) setFailed(true); });
     m.on('style.load', () => {
       try { m.setProjection({ type: 'globe' }); } catch (e) {}
-      try { m.setSky({ 'sky-color': '#0b1f44', 'horizon-color': '#8ec5ff', 'fog-color': '#d6ecff', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.8, 'fog-ground-blend': 0.6, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] }); } catch (e) {}
+      try { m.setSky({ 'sky-color': '#020711', 'horizon-color': '#74baff', 'fog-color': '#c5e1fa', 'sky-horizon-blend': 0.32, 'horizon-fog-blend': 0.68, 'fog-ground-blend': 0.42, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 2, 1, 3, 0.96, 4, 0.8, 5, 0.52, 6, 0.24, 7, 0] }); } catch (e) {}
       localise(m, i.lang, OWN);
+      addSatellite(m);
       addLayers(m);
       setReady(n => n + 1);
     });
@@ -73,7 +79,7 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
     const release = () => { clearTimeout(idle.current); idle.current = setTimeout(() => { busy.current = false; }, IDLE_MS); };
     m.on('mousedown', hold); m.on('touchstart', hold); m.on('wheel', () => { hold(); release(); });
     m.on('mouseup', release); m.on('touchend', release);
-    m.on('moveend', () => updateCrumb(m));
+    m.on('moveend', () => { if (!m._eaSpinning) updateCrumb(m); });
     m.on('click', 'ea-city-dot', e => { e.preventDefault(); openCity(m, e.features[0]); });
     m.on('click', 'ea-country-hit', e => {
       if (e.defaultPrevented) return;
@@ -91,12 +97,16 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
     m.on('mouseenter', 'ea-city-dot', () => { m.getCanvas().style.cursor = 'pointer'; setHover(null); });
     m.on('mouseleave', 'ea-city-dot', () => { m.getCanvas().style.cursor = ''; });
 
-    // slow spin while zoomed out and idle; moving dashes on the routes
-    let last = performance.now();
+    // slow spin while zoomed out and idle (globe view only); moving dashes on the routes.
+    // The loop sleeps while the Earth is off screen or the tab is hidden.
+    let last = performance.now(), onScreen = true, crumbAt = 0;
     const tick = now => {
+      spinRaf.current = 0;
+      if (!onScreen || document.hidden) return;
       const dt = Math.min(64, now - last); last = now;
-      if (spinRef.current && !busy.current && !document.hidden && m.getZoom() < 3.2 && !m.isMoving()) {
-        const c = m.getCenter(); m.jumpTo({ center: [c.lng - dt * 0.0035, c.lat] });
+      if (globeRef.current && spinRef.current && !busy.current && m.getZoom() < 3.2 && !m.isMoving()) {
+        const c = m.getCenter(); m._eaSpinning = true; m.jumpTo({ center: [c.lng - dt * 0.0035, c.lat] }); m._eaSpinning = false;
+        if (now - crumbAt > 800) { crumbAt = now; updateCrumb(m); }
       }
       if (!reducedMotion() && m.getLayer('ea-routes-dash')) {
         dashT.current += dt;
@@ -105,37 +115,55 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
       }
       spinRaf.current = requestAnimationFrame(tick);
     };
-    spinRaf.current = requestAnimationFrame(tick);
+    const wake = () => { if (!spinRaf.current && onScreen && !document.hidden) { last = performance.now(); spinRaf.current = requestAnimationFrame(tick); } };
+    wake();
+    const io = 'IntersectionObserver' in window ? new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; wake(); }) : null;
+    io && io.observe(host.current);
+    document.addEventListener('visibilitychange', wake);
     const ro = new ResizeObserver(() => m.resize()); ro.observe(host.current);
     const fs = () => { setFull(document.fullscreenElement === wrap.current); setTimeout(() => m.resize(), 50); };
     document.addEventListener('fullscreenchange', fs);
-    return () => { cancelAnimationFrame(spinRaf.current); clearTimeout(idle.current); ro.disconnect(); document.removeEventListener('fullscreenchange', fs); popup.current && popup.current.remove(); m.remove(); map.current = null; };
+    return () => { cancelAnimationFrame(spinRaf.current); spinRaf.current = 0; ctl.current.stop = true; clearTimeout(idle.current); ro.disconnect(); io && io.disconnect(); document.removeEventListener('visibilitychange', wake); document.removeEventListener('fullscreenchange', fs); popup.current && popup.current.remove(); m.remove(); map.current = null; };
   }, [ok, i.lang]);
 
   function firstSymbol(m) { return (m.getStyle().layers || []).find(l => l.type === 'symbol')?.id; }
+
+  // NASA Blue Marble from space, fading into the vector map as you come down (above water, under roads and labels)
+  function addSatellite(m) {
+    if (m.getSource('ea-sat')) return;
+    const before = (m.getStyle().layers || []).find(l => /^(aeroway|tunnel|road|bridge|building|boundary)/.test(l.id) || l.type === 'symbol')?.id;
+    m.addSource('ea-sat', { type: 'raster', tiles: [location.origin + SAT_TILES], tileSize: 512, minzoom: 0, maxzoom: 3, attribution: 'Imagery: NASA Blue Marble' });
+    m.addLayer({ id: 'ea-sat', type: 'raster', source: 'ea-sat', maxzoom: 8, paint: {
+      'raster-opacity': ['interpolate', ['linear'], ['zoom'], 0, 1, 3.5, 1, 4.5, 0.9, 5.5, 0.62, 6.5, 0.26, 7.5, 0],
+      'raster-saturation': -0.05, 'raster-contrast': 0.06, 'raster-fade-duration': reducedMotion() ? 0 : 400, 'raster-resampling': 'linear' } }, before);
+  }
 
   function addLayers(m) {
     const below = firstSymbol(m), font = ['Noto Sans Bold'];
     m.addSource('ea-countries', { type: 'geojson', data: fc([]), generateId: true });
     m.addLayer({ id: 'ea-country-hit', type: 'fill', source: 'ea-countries', paint: { 'fill-color': '#000', 'fill-opacity': 0 } }, below);
-    m.addLayer({ id: 'ea-visited', type: 'fill', source: 'ea-countries', filter: ['==', ['get', 'visited'], true], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.62, 4, 0.5, 6, 0.22, 9, 0.06] } }, below);
-    m.addLayer({ id: 'ea-visited-line', type: 'line', source: 'ea-countries', filter: ['==', ['get', 'visited'], true], paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.8, 6, 2.2], 'line-opacity': 0.95 } }, below);
-    m.addLayer({ id: 'ea-wish', type: 'line', source: 'ea-countries', filter: ['==', ['get', 'wish'], true], paint: { 'line-color': '#fcc419', 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 1, 6, 2], 'line-dasharray': [2, 1.5] } }, below);
+    m.addLayer({ id: 'ea-visited', type: 'fill', source: 'ea-countries', filter: ['==', ['get', 'visited'], true], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 2, 0.27, 4, 0.2, 6, 0.1, 8, 0.045, 10, 0] } }, below);
+    m.addLayer({ id: 'ea-visited-glow', type: 'line', source: 'ea-countries', filter: ['==', ['get', 'visited'], true], paint: { 'line-color': GOLD, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 3, 6, 7], 'line-opacity': 0.18, 'line-blur': 3 } }, below);
+    m.addLayer({ id: 'ea-visited-line', type: 'line', source: 'ea-countries', filter: ['==', ['get', 'visited'], true], paint: { 'line-color': '#f4cb89', 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.7, 6, 1.8], 'line-opacity': 0.85 } }, below);
+    m.addLayer({ id: 'ea-wish', type: 'line', source: 'ea-countries', filter: ['==', ['get', 'wish'], true], paint: { 'line-color': WISH, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.9, 6, 1.8], 'line-opacity': 0.8, 'line-dasharray': [2, 1.5] } }, below);
     m.addSource('ea-routes', { type: 'geojson', data: fc([]), lineMetrics: true });
-    m.addLayer({ id: 'ea-routes-glow', type: 'line', source: 'ea-routes', layout: { 'line-cap': 'round' }, paint: { 'line-color': ROUTE_B, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 4, 6, 9], 'line-opacity': 0.18, 'line-blur': 3 } });
-    m.addLayer({ id: 'ea-routes', type: 'line', source: 'ea-routes', layout: { 'line-cap': 'round' }, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 1.6, 6, 3.4], 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, ROUTE_A, 1, ROUTE_B], 'line-opacity': ['case', ['==', ['get', 'planned'], true], 0.45, 0.95] } });
-    m.addLayer({ id: 'ea-routes-dash', type: 'line', source: 'ea-routes', paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 1, 6, 2], 'line-opacity': 0.75, 'line-dasharray': DASHES[0] } });
+    m.addLayer({ id: 'ea-routes-glow', type: 'line', source: 'ea-routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': GOLD, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 4, 3, 7, 6, 11, 10, 15], 'line-opacity': 0.2, 'line-blur': 4 } });
+    m.addLayer({ id: 'ea-routes', type: 'line', source: 'ea-routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 1.1, 3, 1.7, 6, 2.6, 10, 3.4], 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, ROUTE_A, 0.48, ROUTE_M, 1, ROUTE_B], 'line-opacity': ['case', ['==', ['get', 'planned'], true], 0.4, 0.93] } });
+    m.addLayer({ id: 'ea-routes-dash', type: 'line', source: 'ea-routes', paint: { 'line-color': '#fffaf0', 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.8, 6, 1.6], 'line-opacity': 0.55, 'line-dasharray': DASHES[0] } });
     m.addSource('ea-trail', { type: 'geojson', data: fc([]), lineMetrics: true });
-    m.addLayer({ id: 'ea-trail', type: 'line', source: 'ea-trail', layout: { 'line-cap': 'round' }, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 3, 6, 5], 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, ROUTE_A, 1, '#ffffff'] } });
-    m.addSource('ea-plane', { type: 'geojson', data: fc([]) });
-    m.addLayer({ id: 'ea-plane-glow', type: 'circle', source: 'ea-plane', paint: { 'circle-radius': 16, 'circle-color': ROUTE_A, 'circle-opacity': 0.25, 'circle-blur': 0.6 } });
-    m.addLayer({ id: 'ea-plane', type: 'circle', source: 'ea-plane', paint: { 'circle-radius': 6, 'circle-color': '#ffffff', 'circle-stroke-width': 3, 'circle-stroke-color': ROUTE_A } });
+    m.addLayer({ id: 'ea-trail-glow', type: 'line', source: 'ea-trail', layout: { 'line-cap': 'round' }, paint: { 'line-color': GOLD, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 8, 6, 14], 'line-opacity': 0.28, 'line-blur': 5 } });
+    m.addLayer({ id: 'ea-trail', type: 'line', source: 'ea-trail', layout: { 'line-cap': 'round' }, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 2.4, 6, 4], 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, ROUTE_A, 0.6, ROUTE_M, 1, '#ffffff'] } });
     m.addSource('ea-wish-pts', { type: 'geojson', data: fc([]) });
-    m.addLayer({ id: 'ea-wish-pts', type: 'circle', source: 'ea-wish-pts', paint: { 'circle-radius': 6, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': 2.2, 'circle-stroke-color': '#fcc419' } });
+    m.addLayer({ id: 'ea-wish-pts', type: 'circle', source: 'ea-wish-pts', paint: { 'circle-radius': 5.5, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': 2, 'circle-stroke-color': WISH } });
     m.addSource('ea-cities', { type: 'geojson', data: fc([]) });
-    m.addLayer({ id: 'ea-city-halo', type: 'circle', source: 'ea-cities', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 9, 8, 16], 'circle-color': ['get', 'color'], 'circle-opacity': 0.28, 'circle-blur': 0.4 } });
-    m.addLayer({ id: 'ea-city-dot', type: 'circle', source: 'ea-cities', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 4.5, 8, 8], 'circle-color': '#ffffff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 0, 2.5, 8, 4], 'circle-stroke-color': ['get', 'color'] } });
-    m.addLayer({ id: 'ea-city-label', type: 'symbol', source: 'ea-cities', layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': ['interpolate', ['linear'], ['zoom'], 0, 11, 8, 14], 'text-offset': [0, 1.25], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(10,14,30,.85)', 'text-halo-width': 1.6 } });
+    m.addLayer({ id: 'ea-city-halo', type: 'circle', source: 'ea-cities', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 9, 8, 16], 'circle-color': GOLD, 'circle-opacity': 0.22, 'circle-blur': 0.5 } });
+    m.addLayer({ id: 'ea-city-dot', type: 'circle', source: 'ea-cities', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 3.8, 8, 7], 'circle-color': '#fffaf0', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 0, 2, 8, 3.2], 'circle-stroke-color': ['get', 'color'] } });
+    m.addLayer({ id: 'ea-city-label', type: 'symbol', source: 'ea-cities', layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': ['interpolate', ['linear'], ['zoom'], 0, 11, 8, 14], 'text-offset': [0, 1.25], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': '#f3f6fc', 'text-halo-color': 'rgba(2,7,17,.88)', 'text-halo-width': 1.6 } });
+    // the replay plane flies above everything, nose along the route
+    addPlaneIcon(m);
+    m.addSource('ea-plane', { type: 'geojson', data: fc([]) });
+    m.addLayer({ id: 'ea-plane-glow', type: 'circle', source: 'ea-plane', paint: { 'circle-radius': 18, 'circle-color': GOLD, 'circle-opacity': 0.22, 'circle-blur': 0.8 } });
+    m.addLayer({ id: 'ea-plane', type: 'symbol', source: 'ea-plane', layout: { 'icon-image': 'atlas-plane', 'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.75, 4, 1, 8, 1.2], 'icon-rotate': ['coalesce', ['get', 'bearing'], 0], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'viewport', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
     m._eaDash = 0;
   }
 
@@ -182,7 +210,7 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
       const f = m.queryRenderedFeatures([p.x, p.y], { layers: ['ea-country-hit'] })[0];
       country = f ? f.properties.code : null;
     }
-    setCrumb({ level, country });
+    setCrumb(p => p.level === level && p.country === country ? p : { level, country });
   }
 
   // ───────── replay: trips in date order, the camera follows each recorded leg ─────────
@@ -197,50 +225,61 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
       x.stops.push(c); if (!x.date || (tr.date && tr.date < x.date)) x.date = tr.date;
       trips.set(tr.slug, x);
     }
-    for (const r of data.routes || []) { const x = trips.get(r.trip_slug); if (x && r.from.lat != null && r.to.lat != null) x.legs.push(r); }
-    const list = [...trips.values()].filter(x => !x.legs.every(l => l.planned) || !x.legs.length).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    // only legs that were actually travelled are replayed; trips that are still only plans are skipped
+    for (const r of data.routes || []) { const x = trips.get(r.trip_slug); if (x && !r.planned && r.from.lat != null && r.to.lat != null) x.legs.push(r); }
+    for (const x of trips.values()) { x.planned = (data.routes || []).some(r => r.trip_slug === x.slug) && !x.legs.length; x.legs.sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))); }
+    const list = [...trips.values()].filter(x => !x.planned).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
     if (!list.length) return;
     popup.current && popup.current.remove();
-    ctl.current = { paused: false, stop: false, speed: 1 };
+    ctl.current.stop = true; // end any replay still running
+    const run = ctl.current = { paused: false, stop: false, speed: 1 };
     busy.current = true; clearTimeout(idle.current);
     const still = reducedMotion();
-    const wait = async ms => { let left = ms; while (left > 0) { if (ctl.current.stop) throw new Error('stop'); await new Promise(r => setTimeout(r, 50)); if (!ctl.current.paused) left -= 50 * ctl.current.speed; } };
+    const alive = () => { if (run.stop || map.current !== m) throw new Error('stop'); };
+    const held = async () => { while (run.paused) { alive(); await new Promise(r => setTimeout(r, 80)); } alive(); };
+    const wait = async ms => { let left = ms; while (left > 0) { alive(); await new Promise(r => setTimeout(r, 50)); if (!run.paused) left -= 50 * run.speed; } };
     const settle = () => new Promise(r => { if (!m.isMoving()) { r(); return; } m.once('moveend', () => r()); });
-    const fly = async opts => { if (ctl.current.stop) throw new Error('stop'); m.flyTo({ ...opts, duration: still ? 0 : (opts.duration || 2200) / ctl.current.speed, essential: true }); await settle(); };
+    const fly = async opts => { await held(); m.flyTo({ curve: 1.55, easing: easeInOutCubic, ...opts, duration: still ? 0 : (opts.duration || 2200) / run.speed, essential: true }); await settle(); await held(); };
     const trail = m.getSource('ea-trail'), plane = m.getSource('ea-plane');
     try {
       for (let n = 0; n < list.length; n++) {
         const tr = list[n];
-        setShow({ n, total: list.length, title: tr.title, date: tr.date, slug: tr.slug, paused: false, speed: ctl.current.speed });
+        setShow({ n, total: list.length, title: tr.title, date: tr.date, slug: tr.slug, paused: run.paused, speed: run.speed });
         const done = [];
-        for (const leg of [...tr.legs].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))) {
+        for (const leg of tr.legs) {
           const coords = arc(leg.from, leg.to, 96);
           const b = coords.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
-          m.fitBounds(b, { padding: 90, maxZoom: 5.5, duration: still ? 0 : 1600 / ctl.current.speed, essential: true });
-          await settle();
+          await held();
+          m.fitBounds(b, { padding: 90, maxZoom: 5.5, duration: still ? 0 : 1600 / run.speed, easing: easeInOutCubic, essential: true });
+          await settle(); await held();
           const total = still ? 1 : Math.min(4200, 1400 + (leg.distance_km || 1000) * 0.3);
-          let t0 = performance.now(), elapsed = 0;
+          let t0 = performance.now(), elapsed = 0, shown = -1;
           while (elapsed < total) {
-            if (ctl.current.stop) throw new Error('stop');
+            alive();
             await new Promise(r => requestAnimationFrame(r));
-            const now = performance.now(); if (!ctl.current.paused) elapsed += (now - t0) * ctl.current.speed; t0 = now;
+            const now = performance.now(); if (!run.paused) elapsed += (now - t0) * run.speed; t0 = now;
             const k = Math.max(2, Math.ceil(Math.min(1, elapsed / total) * coords.length));
+            if (k === shown) continue; // nothing new to draw this frame
+            shown = k;
             trail.setData(fc([...done, line(coords.slice(0, k))]));
-            plane.setData(fc([pt(...coords[k - 1])]));
+            plane.setData(fc([pt(coords[k - 1][0], coords[k - 1][1], { bearing: bearingBetween(coords[k - 2], coords[k - 1]) })]));
           }
           done.push(line(coords));
         }
-        const stop = tr.stops[0];
-        if (stop) await fly({ center: [stop.lng, stop.lat], zoom: 6.2, pitch: 35, duration: 2400 });
+        // land where the journey ended: the last travelled leg's arrival (a round trip ends at its farthest stop)
+        const out = tr.legs.filter(l => !(tr.legs.length > 1 && l === tr.legs[tr.legs.length - 1] && Math.abs(l.to.lat - tr.legs[0].from.lat) < 0.5 && Math.abs(l.to.lng - tr.legs[0].from.lng) < 0.5));
+        const end = out[out.length - 1]?.to;
+        const stop = end ? { lng: end.lng, lat: end.lat } : tr.stops[tr.stops.length - 1];
+        if (stop) await fly({ center: [stop.lng, stop.lat], zoom: 6.4, pitch: 42, bearing: -12, duration: 3200 });
         plane.setData(fc([]));
         await wait(2600);
         trail.setData(fc([]));
-        await fly({ pitch: 0, zoom: Math.max(2, m.getZoom() - 3), duration: 1400 });
+        await fly({ pitch: 0, bearing: 0, zoom: Math.max(2, m.getZoom() - 3), duration: 1600 });
       }
       await fly({ center: HOME_CENTER, zoom: homeZoom(host.current), pitch: 0, duration: 2000 });
     } catch (e) { /* stopped */ }
-    trail.setData(fc([])); plane.setData(fc([]));
-    m.easeTo({ pitch: 0, duration: 0 });
+    if (map.current !== m || (run.stop && ctl.current !== run)) return; // the map was rebuilt or a new replay took over
+    try { m.stop(); trail.setData(fc([])); plane.setData(fc([])); m.easeTo({ pitch: 0, bearing: 0, duration: 0 }); } catch (e) {}
     setShow(null); busy.current = false;
     onReplayEnd && onReplayEnd();
   }, [data, slugs, ready, onReplayEnd]);
@@ -276,10 +315,10 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
         <b>{show.title}</b>
         <small>{show.date ? i.date(show.date) + i.sep : ''}{i.num(show.n + 1)} {t('of')} {i.num(show.total)}</small>
         <div className="at-replay-ctl">
-          <button type="button" className="at-icon" onClick={() => { ctl.current.paused = !ctl.current.paused; setShow(s => ({ ...s, paused: ctl.current.paused })); }} aria-label={show.paused ? t('e_play') : t('e_pause')} title={show.paused ? t('e_play') : t('e_pause')}>{show.paused ? <Play size={16} /> : <Pause size={16} />}</button>
+          <button type="button" className="at-icon" onClick={() => { ctl.current.paused = !ctl.current.paused; if (ctl.current.paused) map.current?.stop(); setShow(s => ({ ...s, paused: ctl.current.paused })); }} aria-label={show.paused ? t('e_play') : t('e_pause')} title={show.paused ? t('e_play') : t('e_pause')}>{show.paused ? <Play size={16} /> : <Pause size={16} />}</button>
           <button type="button" className={`at-icon ${show.speed > 1 ? 'on' : ''}`} onClick={() => { ctl.current.speed = ctl.current.speed > 1 ? 1 : 2; setShow(s => ({ ...s, speed: ctl.current.speed })); }} aria-label={t('e_speed')} title={t('e_speed')}><FastForward size={16} /></button>
           <A className="at-icon" href={'/atlas/trip/' + encodeURIComponent(show.slug)} aria-label={t('e_open_trip')} title={t('e_open_trip')}><Route size={16} /></A>
-          <button type="button" className="at-icon" onClick={() => { ctl.current.stop = true; }} aria-label={t('e_stop')} title={t('e_stop')}><X size={16} /></button>
+          <button type="button" className="at-icon" onClick={() => { ctl.current.stop = true; map.current?.stop(); }} aria-label={t('e_stop')} title={t('e_stop')}><X size={16} /></button>
         </div>
       </div>}
       <div className="at-globe-tools" role="toolbar" aria-label={t('v_globe')}>
@@ -300,3 +339,19 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
 
 // moving-dash frames (MapLibre animates dashes by swapping the pattern)
 const DASHES = [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0], [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5]];
+
+// a small airliner drawn once on a canvas (no external image), nose up = north; rotated by the route bearing
+function addPlaneIcon(map) {
+  if (map.hasImage('atlas-plane')) return;
+  const c = document.createElement('canvas'); c.width = c.height = 96;
+  const x = c.getContext('2d'); if (!x) return;
+  x.translate(48, 48);
+  x.fillStyle = '#fff8e9'; x.strokeStyle = '#90652c'; x.lineWidth = 2; x.lineJoin = 'round';
+  x.shadowColor = 'rgba(255,205,116,.8)'; x.shadowBlur = 10;
+  x.beginPath();
+  x.moveTo(0, -39); x.quadraticCurveTo(5, -36, 5, -22); x.lineTo(5, -9); x.lineTo(33, 8); x.lineTo(33, 15); x.lineTo(5, 6);
+  x.lineTo(4, 24); x.lineTo(13, 31); x.lineTo(13, 36); x.lineTo(0, 32); x.lineTo(-13, 36); x.lineTo(-13, 31); x.lineTo(-4, 24);
+  x.lineTo(-5, 6); x.lineTo(-33, 15); x.lineTo(-33, 8); x.lineTo(-5, -9); x.lineTo(-5, -22); x.quadraticCurveTo(-5, -36, 0, -39);
+  x.closePath(); x.fill(); x.stroke();
+  map.addImage('atlas-plane', x.getImageData(0, 0, 96, 96), { pixelRatio: 3 });
+}
