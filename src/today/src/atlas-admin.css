@@ -200,3 +200,13 @@
 .at-pc-drafts li { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .at-pc-drafts li small { color: var(--g-muted); flex: 1; }
 @media (max-width: 900px) { .at-pc { grid-template-columns: 1fr; } .at-pc-side { order: -1; } }
+
+/* offline drafts */
+.atlas-admin .at-outbox{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--warn,#f59f00) 14%,transparent);border:1px solid color-mix(in srgb,var(--warn,#f59f00) 40%,transparent)}
+.atlas-admin .at-outbox span{flex:1;font-weight:600}
+.atlas-admin .at-outbox small{opacity:.8}
+.atlas-admin .at-outbox.done{background:color-mix(in srgb,var(--good,#2f9e44) 14%,transparent);border-color:color-mix(in srgb,var(--good,#2f9e44) 40%,transparent)}
+.at-queued{display:flex;flex-direction:column;gap:6px;padding:14px 18px;border-top:1px solid var(--line,#8883);background:color-mix(in srgb,var(--good,#2f9e44) 12%,transparent)}
+.at-queued span{font-size:.92em;opacity:.85}
+.at-queued .lf-btn{align-self:flex-start}
+.at-drawer footer .at-drop-draft{margin-inline-end:auto}

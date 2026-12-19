@@ -164,6 +164,9 @@ html[data-mode="light"] select option,html[data-mode="light"] select optgroup{ba
 .shp .strk-ep-info small{margin-inline-start:auto;color:var(--g-muted)}
 /* v35 — offline bar */
 .offline-bar{position:fixed;inset-inline:0;bottom:0;z-index:150;padding:10px 16px;background:#3b2a0b;color:#fde68a;font-size:13px;text-align:center;border-top:1px solid #a16207}
+/* the offline bar must never hide a drawer's save button */
+body:has(.offline-bar) .lf-drawer{padding-bottom:44px}
+.offline-bar{pointer-events:none}
 .digest-card .finance-action{text-decoration:none}
 /* v38 — sections picker + mini cards */
 .mods-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}

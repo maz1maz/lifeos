@@ -6,6 +6,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 const PostcardTab = lazy(() => import('./atlas-postcard.jsx'));
 import { api, Page, fa, todayIso } from './life-core';
 import { JalaliDateInput, jLabel } from './jdate';
+import { clearDraft, enqueue, flush, isNetworkError, loadDraft, onOutbox, pending, saveDraft } from './atlas-outbox.js';
 import { ATLAS_COUNTRIES } from '../../../cloudflare/lib/atlas-countries.js';
 
 const T = (pairs) => Object.fromEntries(pairs);
@@ -335,15 +336,20 @@ function TripWizard({ initialId, onClose }) {
 // ───────────── memories ─────────────
 const blankMemory = tripId => ({ trip_id: tripId || '', title: '', body: '', kind: 'moment', mood: null, local_date: todayIso(), local_time: new Date().toTimeString().slice(0, 5), visibility: 'private', tags: [], companions: [], favorite: false, client_key: crypto.randomUUID() });
 function MemoryEditor({ initial, trips, onClose, onSaved }) {
-  const [m, setM] = useState(initial), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [media, setMedia] = useState(initial.media || []), [geo, setGeo] = useState('');
+  const [m, setM] = useState(initial), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [media, setMedia] = useState(initial.media || []), [geo, setGeo] = useState(''), [queued, setQueued] = useState(false);
   const set = o => setM(x => ({ ...x, ...o }));
+  // a new memory's text is kept on this device while typing, so a closed tab or a dropped connection loses nothing
+  useEffect(() => { if (!m.id && !queued && (m.title || m.body || m.private_notes)) saveDraft({ ...m, _draft: true }); }, [m, queued]);
   const refresh = async () => { if (!m.id) return; const r = await api('/api/atlas/memories?limit=100&q=&trip=' + (m.trip_id || '')); const x = (r.items || []).find(y => y.id === m.id); if (x) setMedia(x.media); };
   const submit = async e => {
     e.preventDefault(); setBusy(true); setErr('');
     const body = { trip_id: m.trip_id || null, title: m.title, body: m.body, kind: m.kind, mood: m.mood || null, local_date: m.local_date || null, local_time: m.local_time || null, timezone: m.timezone || null, place_name: m.place_name || '', lat: toNum(m.lat), lng: toNum(m.lng), city: m.city || '', country_code: m.country_code || null, address: m.address || '', weather: m.weather || '', temperature: toNum(m.temperature), private_notes: m.private_notes || '', visibility: m.visibility, favorite: !!m.favorite, tags: m.tags, companions: m.companions };
     try {
       if (m.id) await api('/api/admin/atlas/memories/' + m.id, { method: 'PATCH', body: JSON.stringify(body) });
-      else { const r = await api('/api/admin/atlas/memories', { method: 'POST', body: JSON.stringify({ ...body, client_key: m.client_key }) }); set({ id: r.id }); }
+      else {
+        try { const r = await api('/api/admin/atlas/memories', { method: 'POST', body: JSON.stringify({ ...body, client_key: m.client_key }) }); set({ id: r.id }); clearDraft(); }
+        catch (x) { if (!isNetworkError(x)) throw x; enqueue(m.client_key, body); clearDraft(); setQueued(true); setBusy(false); return; }
+      }
       onSaved();
     } catch (x) { setErr(x.message); }
     setBusy(false);
@@ -355,7 +361,7 @@ function MemoryEditor({ initial, trips, onClose, onSaved }) {
   };
   return <div className="lf-drawer-bg" onClick={onClose}>
     <form className="lf-drawer at-drawer" onClick={e => e.stopPropagation()} onSubmit={submit} aria-label="خاطره">
-      <header><h2>{m.id ? 'ویرایش خاطره' : 'خاطرهٔ تازه'}</h2><button type="button" onClick={onClose} aria-label="بستن">×</button></header>
+      <header><h2>{m.id ? 'ویرایش خاطره' : m._draft ? 'ادامهٔ پیش‌نویس' : 'خاطرهٔ تازه'}</h2><button type="button" onClick={onClose} aria-label="بستن">×</button></header>
       <div className="lf-drawer-body at-grid">
         <Field label="سفر" wide><select value={m.trip_id || ''} onChange={e => set({ trip_id: e.target.value })}><option value="">— بدون سفر —</option>{trips.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></Field>
         <Field label="عنوان" wide><input value={m.title} onChange={e => set({ title: e.target.value })} dir="auto" /></Field>
@@ -381,7 +387,8 @@ function MemoryEditor({ initial, trips, onClose, onSaved }) {
         {m.id ? <div className="wide"><h3 className="at-sub">عکس‌ها و صداها</h3><Uploader memoryId={m.id} compact onDone={refresh} /><MediaGrid media={media} onChanged={refresh} /></div> : <p className="at-hint wide">بعد از ذخیره می‌توانی عکس اضافه کنی.</p>}
         {err ? <p className="lf-err wide">{err}</p> : null}
       </div>
-      <footer><button className="lf-btn" disabled={busy}>{busy ? '…' : m.id ? 'ذخیره' : 'ذخیره و افزودن عکس'}</button><button type="button" className="lf-btn ghost" onClick={onClose}>بستن</button></footer>
+      {queued ? <div className="at-queued" role="status"><b>در این دستگاه نگه داشته شد ✓</b><span>اینترنت وصل نیست؛ با برگشتن اتصال خودش ارسال می‌شود. عکس را بعد از ارسال اضافه کن.</span><button type="button" className="lf-btn" onClick={onClose}>باشه</button></div> : null}
+      {queued ? null : <footer>{m._draft && !m.id ? <button type="button" className="lf-btn ghost at-drop-draft" onClick={() => { clearDraft(); onClose(); }}>دور انداختن پیش‌نویس</button> : null}<button className="lf-btn" disabled={busy}>{busy ? '…' : m.id ? 'ذخیره' : 'ذخیره و افزودن عکس'}</button><button type="button" className="lf-btn ghost" onClick={onClose}>بستن</button></footer>}
     </form>
   </div>;
 }
@@ -446,12 +453,14 @@ function MemoriesTab({ startNew, clearStart }) {
   const load = () => api('/api/atlas/memories?limit=100' + (trip ? '&trip=' + trip : '') + (q ? '&q=' + encodeURIComponent(q) : '')).then(r => setList(r.items)).catch(() => setList([]));
   useEffect(() => { api('/api/atlas/trips?limit=100').then(r => setTrips(r.items)).catch(() => {}); }, []);
   useEffect(() => { load(); }, [trip, q]);
-  useEffect(() => { if (startNew) { setEdit(blankMemory(trip)); clearStart(); } }, [startNew]);
+  const fresh = () => { const d = loadDraft(); return d && !d.id && d.client_key ? d : blankMemory(trip); };
+  useEffect(() => { if (startNew) { setEdit(fresh()); clearStart(); } }, [startNew]);
+  useEffect(() => onOutbox(load), [trip, q]);
   return <>
     <div className="at-row at-bar">
       <select value={trip} onChange={e => setTrip(e.target.value)} aria-label="فیلتر سفر"><option value="">همهٔ سفرها</option>{trips.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select>
       <input className="at-search" type="search" placeholder="جست‌وجو در خاطره‌ها…" value={q} onChange={e => setQ(e.target.value)} aria-label="جست‌وجو" />
-      <button className="lf-btn" onClick={() => setEdit(blankMemory(trip))}>＋ خاطره</button>
+      <button className="lf-btn" onClick={() => setEdit(fresh())}>＋ خاطره</button>
     </div>
     {list === null ? <p className="lf-empty">در حال دریافت…</p> : !list.length ? <p className="lf-empty">خاطره‌ای پیدا نشد.</p> : <ul className="at-mems">{list.map(m => <li key={m.id} className="lf-card">
       {m.media?.[0]?.thumb ? <img src={m.media[0].thumb} alt="" loading="lazy" /> : null}
@@ -583,10 +592,26 @@ export function AtlasAdminPage({ Nav }) {
   const [tripOpen, setTripOpen] = useState(params.get('trip') || null), [newMem, setNewMem] = useState(false), [newWish, setNewWish] = useState(false);
   const loadOverview = () => api('/api/admin/atlas/overview').then(setOverview).catch(e => setErr(e.message));
   useEffect(() => { loadOverview(); }, []);
+  const [outbox, setOutbox] = useState(pending().length), [sending, setSending] = useState(''), [online, setOnline] = useState(navigator.onLine);
+  const send = async () => {
+    if (!pending().length) return;
+    setSending('در حال ارسال…');
+    const r = await flush();
+    setSending(r.error ? r.error : r.sent ? `${fa(r.sent)} خاطره ارسال شد ✓` : navigator.onLine ? 'ارسال نشد؛ دوباره امتحان کن.' : '');
+    if (r.sent) loadOverview();
+  };
+  useEffect(() => {
+    const sync = () => setOutbox(pending().length), up = () => { setOnline(true); setErr(''); loadOverview(); send(); }, down = () => setOnline(false);
+    const off = onOutbox(sync); addEventListener('online', up); addEventListener('offline', down);
+    if (navigator.onLine) send();
+    return () => { off(); removeEventListener('online', up); removeEventListener('offline', down); };
+  }, []);
   const setTab = t => { setTabState(t); const u = new URL(location.href); u.searchParams.set('tab', t); u.searchParams.delete('trip'); history.replaceState(null, '', u); };
   const go = (t, what) => { setTab(t); if (t === 'trips') setTripOpen(what); if (t === 'memories' && what === 'new') setNewMem(true); if (t === 'wishlist' && what === 'new') setNewWish(true); };
   return <Page Nav={Nav} className="atlas-admin" kicker="بایگانی شخصی سفرها" title="مدیریت اطلس سفرهای من" sub="هر سنجاق یک داستان است؛ هر سفر یک فصل." actions={<a className="lf-btn ghost at-view-site" href="/atlas" target="_blank" rel="noopener">دیدن سایت ↗</a>}>
-    {err ? <div className="at-alert">{err}</div> : null}
+    {err && online ? <div className="at-alert">{err}</div> : null}
+    {!online ? <div className="at-alert soft at-offline">آفلاین هستی؛ خاطرهٔ تازه در همین دستگاه نگه داشته می‌شود و بعداً ارسال می‌شود.</div> : null}
+    {outbox ? <div className="at-outbox" role="status"><span>{fa(outbox)} خاطره در این دستگاه منتظر ارسال است.</span>{sending ? <small>{sending}</small> : null}<button className="lf-btn" onClick={send} disabled={!online || sending === 'در حال ارسال…'}>ارسال الان</button></div> : sending ? <div className="at-outbox done" role="status"><span>{sending}</span></div> : null}
     <nav className="at-tabs" role="tablist" aria-label="بخش‌های مدیریت اطلس">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); if (k === 'trips') setTripOpen(null); }}>{l}</button>)}</nav>
     <div className="at-panel" role="tabpanel">
       {tab === 'overview' ? <Overview data={overview} go={go} reload={loadOverview} /> : null}
