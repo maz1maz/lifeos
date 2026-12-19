@@ -329,6 +329,85 @@ async function main() {
   check('admin overview totals + storage usage', ovA.totals.trips >= 7 && ovA.totals.media === 1 && ovA.totals.storage > 0 && ovA.storage_configured === true && Array.isArray(ovA.recent_memories), ovA.totals);
   check('admin overview refused to others', (await call('/api/admin/atlas/overview', { sid: other })).status === 403);
 
+  console.log('# famous places (OpenStreetMap + Wikidata, mocked)');
+  {
+    const realFetch = globalThis.fetch, calls = [];
+    const many = n => Object.fromEntries(Array.from({ length: n }, (_, k) => ['name:l' + String.fromCharCode(97 + (k % 26)) + String.fromCharCode(97 + Math.floor(k / 26)), 'x']));
+    let overpassDown = false;
+    globalThis.fetch = async (u, o) => {
+      const url = String(u); calls.push(url);
+      const J = d => new Response(JSON.stringify(d), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (url.includes('/api/interpreter')) {
+        if (overpassDown) throw new TypeError('network down');
+        return J({ elements: [
+          { type: 'way', id: 1, center: { lat: 41.8902, lon: 12.4922 }, tags: { name: 'Colosseo', 'name:en': 'Colosseum', tourism: 'attraction', historic: 'monument', wikidata: 'Q10285', wikipedia: 'it:Colosseo', heritage: '2', ...many(12) } },
+          { type: 'node', id: 2, lat: 41.8903, lon: 12.4923, tags: { name: 'Colosseo (ingresso)', wikidata: 'Q10285', tourism: 'attraction' } },
+          { type: 'node', id: 3, lat: 41.9009, lon: 12.4833, tags: { name: 'Fontana di Trevi', 'name:fa': 'فواره تروی', tourism: 'attraction', wikidata: 'Q186579' } },
+          { type: 'node', id: 4, lat: 41.9, lon: 12.5, tags: { name: 'Piccola fontana', tourism: 'attraction' } },
+          { type: 'way', id: 5, center: { lat: 41.906, lon: 12.4534 }, tags: { name: 'Musei Vaticani', tourism: 'museum', wikidata: 'Q182955' } },
+          { type: 'node', id: 6, lat: 41.9, lon: 12.5, tags: { tourism: 'attraction' } },
+        ] });
+      }
+      if (url.includes('wikidata.org')) {
+        const links = n => Object.fromEntries(Array.from({ length: n }, (_, k) => ['w' + k + 'wiki', {}]));
+        return J({ entities: { Q10285: { sitelinks: links(150), labels: { fa: { value: 'کولوسئوم' }, en: { value: 'Colosseum' } } }, Q186579: { sitelinks: links(60), labels: {} }, Q182955: { sitelinks: links(70), labels: { fa: { value: 'موزه‌های واتیکان' } } } } });
+      }
+      if (url.includes('photon.komoot.io')) return J({ features: [
+        { geometry: { coordinates: [12.4768, 41.8986] }, properties: { name: 'Pantheon', osm_type: 'W', osm_id: 77, osm_key: 'tourism', osm_value: 'attraction', city: 'Roma' } },
+        { geometry: { coordinates: [12.48, 41.9] }, properties: { name: 'Via del Corso', osm_type: 'W', osm_id: 78, osm_key: 'highway', osm_value: 'primary' } },
+      ] });
+      return realFetch(u, o);
+    };
+    try {
+      await call('/api/admin/atlas/settings', { method: 'PATCH', sid: owner, body: { public_enabled: true } });
+      const rome = await call('/api/admin/atlas/trips', { method: 'POST', sid: owner, body: { title: 'Rome', status: 'completed', visibility: 'public', is_draft: false, start_date: '2023-05-01', end_date: '2023-05-05', destinations: [{ country_code: 'IT', city: 'Roma', lat: 41.9028, lng: 12.4964 }] } });
+      const hidden = await call('/api/admin/atlas/trips', { method: 'POST', sid: owner, body: { title: 'Secret Kyoto', status: 'completed', visibility: 'private', start_date: '2023-06-01', destinations: [{ country_code: 'JP', city: 'Kyoto', lat: 35.0116, lng: 135.7681 }] } });
+      const q = '/api/admin/atlas/places?cc=IT&city=Roma&lat=41.9028&lng=12.4964';
+      check('places: anonymous -> 401', (await call(q)).status === 401);
+      check('places: other account -> 403', (await call(q, { sid: other })).status === 403);
+      const pl = await call(q, { sid: owner });
+      const items = pl.json.items || [];
+      check('places: fetched, ranked by fame, duplicates merged, unnamed skipped', pl.status === 200 && items.length === 4 && items[0].name === 'Colosseo' && items.filter(x => x.name.startsWith('Colosseo')).length === 1 && items[items.length - 1].name === 'Piccola fontana', items.map(x => x.name));
+      check('places: Persian names from OSM or Wikidata, kinds mapped', items[0].name_fa === 'کولوسئوم' && items.find(x => x.name === 'Fontana di Trevi').name_fa === 'فواره تروی' && items.find(x => x.name === 'Musei Vaticani').kind === 'museum', items);
+      const n = calls.length;
+      const again = await call(q, { sid: owner });
+      check('places: second visit uses the saved list (no new lookup)', calls.length === n && again.json.items.length === 4);
+      overpassDown = true;
+      const down = await call('/api/admin/atlas/places?cc=JP&city=Kyoto&lat=35.0116&lng=135.7681', { sid: owner });
+      check('places: OpenStreetMap down -> 200 with a message, nothing recorded', down.status === 200 && down.json.error && down.json.items.length === 0 && down.json.fetched === false, down.json);
+      overpassDown = false;
+      const kyoto = await call('/api/admin/atlas/places?cc=JP&city=Kyoto&lat=35.0116&lng=135.7681', { sid: owner });
+      check('places: retried on the next visit', kyoto.json.items.length === 4 && !kyoto.json.error);
+      check('places: bad city -> 400', (await call('/api/admin/atlas/places?cc=ZZ&city=x', { sid: owner })).status === 400);
+      const sr = await call('/api/admin/atlas/places/search?cc=IT&city=Roma&lat=41.9028&lng=12.4964&q=pantheon', { sid: owner });
+      check('search: named places near the city, streets dropped', sr.status === 200 && sr.json.items.length === 1 && sr.json.items[0].ref === 'osm:w77' && sr.json.items[0].kept === false, sr.json);
+      const add = await call('/api/admin/atlas/places', { method: 'POST', sid: owner, body: { cc: 'IT', city: 'Roma', ref: 'osm:w77', name: 'Pantheon', kind: 'attraction', place_lat: 41.8986, place_lng: 12.4768, seen: true } });
+      check('add from search -> 201, seen', add.status === 201 && add.json.item.seen === true && add.json.item.source === 'search', add.json);
+      const add2 = await call('/api/admin/atlas/places', { method: 'POST', sid: owner, body: { cc: 'IT', city: 'Roma', ref: 'osm:w77', name: 'Pantheon', place_lat: 41.8986, place_lng: 12.4768 } });
+      check('adding the same place twice keeps one', add2.json.item.id === add.json.item.id);
+      const custom = await call('/api/admin/atlas/places', { method: 'POST', sid: owner, body: { cc: 'IT', city: 'Roma', name: 'Our little café', kind: 'nope', place_lat: 41.9, place_lng: 12.49 } });
+      check('custom place: unknown kind -> other, private until seen', custom.status === 201 && custom.json.item.kind === 'other' && custom.json.item.source === 'custom');
+      check('add rejects bad coordinates', (await call('/api/admin/atlas/places', { method: 'POST', sid: owner, body: { cc: 'IT', city: 'Roma', name: 'X', place_lat: 200, place_lng: 0 } })).status === 400);
+      const col = items[0], trevi = items.find(x => x.name === 'Fontana di Trevi');
+      const mk = await call('/api/admin/atlas/places/' + col.id, { method: 'PATCH', sid: owner, body: { seen: true, liked: true, note: 'PLACE-SECRET', trip_id: rome.json.id } });
+      check('mark seen + liked + note', mk.status === 200 && mk.json.item.seen && mk.json.item.liked && mk.json.item.note === 'PLACE-SECRET');
+      check('mark rejects a foreign trip id', (await call('/api/admin/atlas/places/' + col.id, { method: 'PATCH', sid: owner, body: { trip_id: '00000000-0000-0000-0000-000000000000' } })).status === 400);
+      check('mark by another account -> 403', (await call('/api/admin/atlas/places/' + col.id, { method: 'PATCH', sid: other, body: { seen: false } })).status === 403);
+      await call('/api/admin/atlas/places/' + trevi.id, { method: 'PATCH', sid: owner, body: { seen: true, hidden: true } });
+      const ky = kyoto.json.items[0];
+      await call('/api/admin/atlas/places/' + ky.id, { method: 'PATCH', sid: owner, body: { seen: true } });
+      const gA = (await call('/api/atlas/globe')).json, gO = (await call('/api/atlas/globe', { sid: owner })).json;
+      const names = gA.places.map(x => x.name);
+      check('globe (visitor): only seen, not hidden, in public trips', names.includes('Colosseo') && names.includes('Pantheon') && !names.includes('Musei Vaticani') && !names.includes('Fontana di Trevi') && !names.includes('Our little café') && !gA.places.some(x => x.city_key.startsWith('JP|')), names);
+      check('globe (visitor): no notes, trip ids or edit rights', !JSON.stringify(gA.places).includes('PLACE-SECRET') && !('trip_id' in gA.places[0]) && gA.can_mark === false);
+      check('globe (owner): every kept place, can mark', gO.can_mark === true && gO.places.some(x => x.name === 'Musei Vaticani') && gO.places.some(x => x.city_key.startsWith('JP|')) && !gO.places.some(x => x.name === 'Fontana di Trevi' && x.city_key === 'IT|roma'));
+      check('globe cities carry their key', gO.cities.some(c => c.key === 'IT|roma'));
+      await call(`/api/admin/atlas/trips/${rome.json.id}`, { method: 'PATCH', sid: owner, body: { visibility: 'private' } });
+      check('globe (visitor): places vanish with their trip', !(await call('/api/atlas/globe')).json.places.some(x => x.city_key === 'IT|roma'));
+      for (const id of [rome.json.id, hidden.json.id]) await call(`/api/admin/atlas/trips/${id}`, { method: 'DELETE', sid: owner });
+    } finally { globalThis.fetch = realFetch; }
+  }
+
   console.log('# legacy import, export / import');
   await call('/api/col/trips', { method: 'POST', sid: owner, body: { title: 'سفر شمال', dest: 'رامسر', from: '2022-03-20', to: '2022-03-24', notes: 'ویلا' } });
   const lg = await call('/api/admin/atlas/import-legacy', { method: 'POST', sid: owner });

@@ -700,3 +700,8 @@ html[dir="rtl"] .at-ach-bar>i::after{transform-origin:right}
   .at-earth .maplibregl-ctrl-bottom-left,.at-earth .maplibregl-ctrl-bottom-right{bottom:68px}
   .at-earth-crumb{top:10px;inset-inline-start:10px;max-width:calc(100% - 20px)}
 }
+.at-place-ctl{display:flex;gap:6px;margin-top:10px}
+.at-place-ctl .at-earth-zoom{margin-top:0;flex:1}
+.at-place-ctl .at-earth-zoom[aria-pressed="true"]{background:linear-gradient(145deg,#ffe7b4,#e3b368);color:#281b0b;border-color:transparent}
+.at-place-ctl .at-earth-zoom.like{flex:0 0 44px;font-size:17px}
+.at-place-ctl .at-earth-zoom.like[aria-pressed="true"]{background:rgba(240,101,149,.18);color:#f06595;border-color:rgba(240,101,149,.4)}

@@ -210,3 +210,33 @@
 .at-queued span{font-size:.92em;opacity:.85}
 .at-queued .lf-btn{align-self:flex-start}
 .at-drawer footer .at-drop-draft{margin-inline-end:auto}
+
+/* famous places («جاذبه‌ها») */
+.at-places{display:grid;gap:12px}
+.at-place-cities{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.at-place-cities button{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;padding:7px 12px;border-radius:999px;border:1px solid var(--g-border);background:var(--g-panel);color:var(--g-text);font:inherit;cursor:pointer}
+.at-place-cities button.on{border-color:var(--g-accent);background:var(--g-accent-soft);color:var(--g-accent-strong);font-weight:700}
+.at-place-cities img{border-radius:2px}
+.at-place-cities small{font-size:11px;opacity:.7}
+.at-place-head{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.at-place-head h3{margin:0;font-size:18px}
+.at-place-head small{color:var(--g-muted)}
+.at-place-bar{flex:1 0 100%;order:3;height:8px;border-radius:99px;background:var(--g-border);overflow:hidden}
+.at-place-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#e8b969,#9ddfff);transition:width .4s}
+.at-place-filter .at-chip{cursor:pointer;border:1px solid var(--g-border);background:var(--g-panel);font:inherit}
+.at-place-filter .at-chip.on{border-color:var(--g-accent);color:var(--g-accent-strong);background:var(--g-accent-soft)}
+.at-sight-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.at-sight-list li{display:flex;align-items:center;gap:12px;padding:10px 14px}
+.at-sight-list li.seen{border-color:color-mix(in srgb,#e4b66a 45%,var(--g-border))}
+.at-sight-list .at-main{flex:1;min-width:0;display:grid;gap:2px}
+.at-sight-list .at-main small{color:var(--g-muted)}
+.at-place-n{flex:0 0 30px;height:30px;display:grid;place-items:center;border-radius:50%;background:var(--g-border);font-weight:800;font-size:13px}
+.at-sight-list li.seen .at-place-n{background:linear-gradient(145deg,#ffe7b4,#e3b368);color:#281b0b}
+.at-place-ops{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.at-place-seen{padding:6px 14px;border-radius:999px;border:1px solid var(--g-border);background:var(--g-panel);color:var(--g-text);font:inherit;font-weight:700;cursor:pointer}
+.at-place-seen.on{background:linear-gradient(145deg,#ffe7b4,#e3b368);color:#281b0b;border-color:transparent}
+.at-place-like{width:34px;height:34px;border-radius:50%;border:1px solid var(--g-border);background:var(--g-panel);color:var(--g-muted);font-size:17px;cursor:pointer;line-height:1}
+.at-place-like.on{color:#f06595;border-color:#f0659566;background:#f0659514}
+.at-place-found{display:grid;gap:8px;padding-top:6px;border-top:1px dashed var(--g-border)}
+.at-place-found h4{margin:0}
+@media (max-width:640px){.at-sight-list li{flex-wrap:wrap}.at-place-ops{width:100%;justify-content:flex-start}}

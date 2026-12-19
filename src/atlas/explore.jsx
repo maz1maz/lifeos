@@ -29,7 +29,7 @@ export default function Explorer({ view }) {
       </div>
       <FilterBar f={f} view={view} />
       <div className="at-view" key={view}>
-        {view === 'globe' && <GlobeView f={f} fq={fq} query={query} replay={qs.get('replay')} />}
+        {view === 'globe' && <GlobeView f={f} fq={fq} query={query} replay={qs.get('replay')} focus={qs.get('focus')} />}
         {view === 'map' && <MapView f={f} fq={fq} />}
         {view === 'gallery' && <GalleryView f={f} />}
         {view === 'timeline' && <TimelineView fq={fq} />}
@@ -82,13 +82,13 @@ function useFilteredSlugs(fq) {
   return useMemo(() => (fq && r.data ? new Set(r.data.items.map(x => x.slug)) : null), [fq, r.data]);
 }
 
-function GlobeView({ fq, query, replay }) {
+function GlobeView({ fq, query, replay, focus }) {
   const g = useApi('/api/atlas/globe'), slugs = useFilteredSlugs(fq);
   const ended = useCallback(() => setQuery({ replay: null }), []);
   if (g.error) return <ErrorState error={g.error} onRetry={g.reload} />;
   return (
     <div className="at-split">
-      <div className="at-split-main"><Suspense fallback={<Loader />}>{g.data ? <Earth data={g.data} slugs={slugs} query={query} replay={replay} onReplayEnd={ended} height="min(76vh, 720px)" /> : <Loader />}</Suspense></div>
+      <div className="at-split-main"><Suspense fallback={<Loader />}>{g.data ? <Earth data={g.data} slugs={slugs} query={query} replay={replay} focus={focus} onReplayEnd={ended} height="min(76vh, 720px)" /> : <Loader />}</Suspense></div>
       <aside className="at-split-side"><TripList fq={fq} /></aside>
     </div>
   );

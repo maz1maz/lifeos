@@ -18,7 +18,8 @@ const COUNTRIES = feature(world, world.objects.countries).features.map(f => ({ .
 const COLORS = ['#D9B477', '#73B9B1', '#85ACD1', '#B79ACB', '#D58F80', '#96B88A', '#C9A88A', '#72B9CD', '#D0BF88', '#B18D9C'];
 const colorOf = code => COLORS[Math.floor(seeded('c:' + code) * COLORS.length)];
 const ROUTE_A = '#E8B969', ROUTE_M = '#FFF0C5', ROUTE_B = '#9DDFFF', GOLD = '#e4b66a', WISH = '#9adbd5';
-const IDLE_MS = 9000, OWN = ['ea-countries', 'ea-routes', 'ea-cities', 'ea-wish', 'ea-trail', 'ea-plane', 'ea-sat'];
+const IDLE_MS = 9000, OWN = ['ea-countries', 'ea-routes', 'ea-cities', 'ea-wish', 'ea-trail', 'ea-plane', 'ea-sat', 'ea-places'];
+const PLACE_KIND = { museum: ['موزه', 'Museum'], gallery: ['گالری', 'Gallery'], attraction: ['جاذبه', 'Attraction'], viewpoint: ['چشم‌انداز', 'Viewpoint'], zoo: ['باغ‌وحش', 'Zoo'], theme_park: ['شهربازی', 'Theme park'], aquarium: ['آکواریوم', 'Aquarium'], castle: ['قلعه', 'Castle'], palace: ['کاخ', 'Palace'], fort: ['دژ', 'Fort'], monument: ['بنای یادبود', 'Monument'], memorial: ['یادمان', 'Memorial'], ruins: ['ویرانهٔ تاریخی', 'Ruins'], archaeological: ['محوطهٔ باستانی', 'Archaeological site'], religious: ['مکان مذهبی', 'Place of worship'], park: ['پارک و باغ', 'Park'], beach: ['ساحل', 'Beach'], waterfall: ['آبشار', 'Waterfall'], volcano: ['آتشفشان', 'Volcano'], peak: ['قله', 'Peak'], tower: ['برج', 'Tower'], market: ['بازار', 'Market'], other: ['دیدنی', 'Sight'] };
 const SAT_TILES = '/atlas-app/earth/tiles/{z}/{x}/{y}.webp';
 const HOME_CENTER = [53, 28];
 // zoom at which the globe fills ~82% of the smaller side (globe diameter ≈ 155·2^z px)
@@ -38,7 +39,7 @@ const fc = features => ({ type: 'FeatureCollection', features });
 const pt = (lng, lat, props = {}) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: props });
 const line = (coords, props = {}) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: props });
 
-export default function Earth({ data, slugs, height, query = '', replay = null, onReplayEnd }) {
+export default function Earth({ data, slugs, height, query = '', replay = null, focus = null, onReplayEnd }) {
   const i = useI18n(), { t } = i;
   const wrap = useRef(null), host = useRef(null), map = useRef(null), popup = useRef(null), idle = useRef(null), spinRaf = useRef(0), dashT = useRef(0);
   const [ok] = useState(hasWebGL);
@@ -51,7 +52,8 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
   const spinRef = useRef(spin); spinRef.current = spin;
   const globeRef = useRef(globe); globeRef.current = globe;
   const busy = useRef(false); // user or replay is driving the camera
-  const latest = useRef({}); latest.current = { data, slugs, layers };
+  const [marks, setMarks] = useState({}); // owner's seen/liked changes made on the globe, until data reloads
+  const latest = useRef({}); latest.current = { data, slugs, layers, marks };
 
   // build once per language (labels are localised into the style)
   useEffect(() => {
@@ -81,6 +83,9 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
     m.on('mouseup', release); m.on('touchend', release);
     m.on('moveend', () => { if (!m._eaSpinning) updateCrumb(m); });
     m.on('click', 'ea-city-dot', e => { e.preventDefault(); openCity(m, e.features[0]); });
+    m.on('click', 'ea-place-dot', e => { e.preventDefault(); openPlace(m, e.features[0]); });
+    m.on('mouseenter', 'ea-place-dot', () => { m.getCanvas().style.cursor = 'pointer'; setHover(null); });
+    m.on('mouseleave', 'ea-place-dot', () => { m.getCanvas().style.cursor = ''; });
     m.on('click', 'ea-country-hit', e => {
       if (e.defaultPrevented) return;
       const f = e.features[0]; if (!f || !f.properties.visited) return;
@@ -159,6 +164,16 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
     m.addLayer({ id: 'ea-city-halo', type: 'circle', source: 'ea-cities', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 9, 8, 16], 'circle-color': GOLD, 'circle-opacity': 0.22, 'circle-blur': 0.5 } });
     m.addLayer({ id: 'ea-city-dot', type: 'circle', source: 'ea-cities', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 3.8, 8, 7], 'circle-color': '#fffaf0', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 0, 2, 8, 3.2], 'circle-stroke-color': ['get', 'color'] } });
     m.addLayer({ id: 'ea-city-label', type: 'symbol', source: 'ea-cities', layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': ['interpolate', ['linear'], ['zoom'], 0, 11, 8, 14], 'text-offset': [0, 1.25], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': '#f3f6fc', 'text-halo-color': 'rgba(2,7,17,.88)', 'text-halo-width': 1.6 } });
+    // famous places of each city, from city zoom down: gold = seen, hollow = not yet, pink ring = liked
+    m.addSource('ea-places', { type: 'geojson', data: fc([]) });
+    m.addLayer({ id: 'ea-place-dot', type: 'circle', source: 'ea-places', minzoom: 9, paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 4, 14, 8],
+      'circle-color': ['case', ['get', 'seen'], GOLD, 'rgba(255,255,255,0.18)'],
+      'circle-stroke-color': ['case', ['get', 'liked'], '#f06595', ['get', 'seen'], '#fff3d6', '#ffffff'],
+      'circle-stroke-width': ['case', ['get', 'liked'], 3, 2],
+      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0, 9.6, 1], 'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0, 9.6, 1] } });
+    m.addLayer({ id: 'ea-place-label', type: 'symbol', source: 'ea-places', minzoom: 11, layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 13.5], 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 9 },
+      paint: { 'text-color': ['case', ['get', 'seen'], '#ffe4ad', '#f3f6fc'], 'text-halo-color': 'rgba(2,7,17,.9)', 'text-halo-width': 1.6 } });
     // the replay plane flies above everything, nose along the route
     addPlaneIcon(m);
     m.addSource('ea-plane', { type: 'geojson', data: fc([]) });
@@ -178,25 +193,60 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
     m.getSource('ea-cities').setData(fc(cities.map((c, n) => pt(c.lng, c.lat, { n, name: c.city || i.country(c.country), color: colorOf(c.country && c.country.code) }))));
     const routes = layers.routes ? (data.routes || []).filter(r => !slugs || slugs.has(r.trip_slug)) : [];
     m.getSource('ea-routes').setData(fc(routes.filter(r => r.from.lat != null && r.to.lat != null).map(r => line(arc(r.from, r.to), { planned: !!r.planned }))));
+    const pl = (data.places || []).filter(x => !slugs || cities.some(c => c.key === x.city_key));
+    m.getSource('ea-places').setData(fc(pl.map(x => { const k = marks[x.id] || {}; return pt(x.lng, x.lat, { id: x.id, name: placeName(x), seen: k.seen ?? !!x.seen, liked: k.liked ?? !!x.liked }); })));
+    m.setLayoutProperty('ea-place-label', 'visibility', layers.labels ? 'visible' : 'none');
     m.getSource('ea-wish-pts').setData(fc(layers.wish ? (data.wishlist || []).filter(w => w.lat != null && w.lng != null).map(w => pt(w.lng, w.lat)) : []));
     m.setLayoutProperty('ea-city-label', 'visibility', layers.labels ? 'visible' : 'none');
     for (const id of ['ea-routes', 'ea-routes-glow', 'ea-routes-dash']) m.setLayoutProperty(id, 'visibility', layers.routes ? 'visible' : 'none');
-  }, [data, slugs, layers, ready, i.lang]);
+  }, [data, slugs, layers, ready, i.lang, marks]);
 
   useEffect(() => { const m = map.current; if (m && ready) { try { m.setProjection({ type: globe ? 'globe' : 'mercator' }); } catch (e) {} } }, [globe, ready]);
+
+  function placeName(x) { return i.lang === 'fa' ? (x.name_fa || x.name_en || x.name) : (x.name_en || x.name); }
+
+  // a place card: name, kind, seen/liked; the owner can mark it right here (the server checks ownership again)
+  function openPlace(m, f) {
+    const x = (latest.current.data.places || []).find(p => p.id === f.properties.id); if (!x) return;
+    const mk = () => ({ seen: !!x.seen, liked: !!x.liked, ...(latest.current.marks[x.id] || {}) });
+    const el = document.createElement('div'); el.className = 'at-map-card at-earth-card at-place-card'; el.dir = i.dir;
+    const b = document.createElement('b'); b.textContent = placeName(x); el.appendChild(b);
+    const s = document.createElement('small'); el.appendChild(s);
+    const paint = () => { const k = mk(); s.textContent = [(PLACE_KIND[x.kind] || PLACE_KIND.other)[i.lang === 'fa' ? 0 : 1], k.seen ? t('p_seen') : t('p_not_seen'), k.liked ? '❤' : ''].filter(Boolean).join('، '); };
+    paint();
+    if (latest.current.data.can_mark) {
+      const row = document.createElement('div'); row.className = 'at-place-ctl';
+      const seen = document.createElement('button'), like = document.createElement('button');
+      seen.type = like.type = 'button'; seen.className = 'at-earth-zoom'; like.className = 'at-earth-zoom like';
+      const sync = () => { const k = mk(); seen.textContent = k.seen ? t('p_seen') + ' ✓' : t('p_mark_seen'); seen.setAttribute('aria-pressed', k.seen); like.textContent = k.liked ? '❤' : '♡'; like.setAttribute('aria-pressed', k.liked); like.setAttribute('aria-label', t('p_like')); paint(); };
+      const save = async patch => {
+        const prev = mk(); setMarks(ms => ({ ...ms, [x.id]: { ...prev, ...patch } })); latest.current.marks = { ...latest.current.marks, [x.id]: { ...prev, ...patch } }; sync();
+        try { const r = await fetch('/api/admin/atlas/places/' + encodeURIComponent(x.id), { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }); if (!r.ok) throw new Error(); }
+        catch (e) { setMarks(ms => ({ ...ms, [x.id]: prev })); latest.current.marks = { ...latest.current.marks, [x.id]: prev }; sync(); s.textContent = t('p_save_failed'); }
+      };
+      seen.addEventListener('click', () => save({ seen: !mk().seen }));
+      like.addEventListener('click', () => save({ liked: !mk().liked }));
+      row.append(seen, like); el.appendChild(row); sync();
+    }
+    popup.current && popup.current.remove();
+    popup.current = new maplibregl.Popup({ closeButton: true, closeOnClick: true, offset: 12, className: 'at-map-pop', maxWidth: '260px' }).setLngLat([x.lng, x.lat]).setDOMContent(el).addTo(m);
+  }
 
   function openCity(m, f) {
     const c = (latest.current.data.cities || []).filter(x => !latest.current.slugs || (x.trips || []).some(tr => latest.current.slugs.has(tr.slug)))[f.properties.n]; if (!c) return;
     const el = document.createElement('div'); el.className = 'at-map-card at-earth-card'; el.dir = i.dir;
     const b = document.createElement('b'); b.textContent = (c.city || '') + ' — ' + i.country(c.country); el.appendChild(b);
-    const s = document.createElement('small'); s.textContent = [c.planned ? t('planned') : t('visits_n', { n: i.num(c.visits) }), c.last_date ? i.date(c.last_date) : ''].filter(Boolean).join('، '); el.appendChild(s);
+    const pl = (latest.current.data.places || []).filter(p => p.city_key === c.key), ms = latest.current.marks;
+    const seenN = pl.filter(p => (ms[p.id]?.seen ?? p.seen)).length;
+    const s = document.createElement('small'); s.textContent = [c.planned ? t('planned') : t('visits_n', { n: i.num(c.visits) }), c.last_date ? i.date(c.last_date) : '', pl.length ? (latest.current.data.can_mark ? t('p_count', { n: i.num(seenN), total: i.num(pl.length) }) : t('p_seen_n', { n: i.num(seenN) })) : ''].filter(Boolean).join('، '); el.appendChild(s);
     for (const tr of (c.trips || []).slice(0, 4)) {
       const a = document.createElement('a'); a.href = '/atlas/trip/' + encodeURIComponent(tr.slug); a.textContent = tr.title;
       a.addEventListener('click', e => { e.preventDefault(); navigate(a.getAttribute('href')); });
       el.appendChild(a);
     }
     const z = document.createElement('button'); z.type = 'button'; z.className = 'at-earth-zoom'; z.textContent = t('e_zoom_city');
-    z.addEventListener('click', () => { popup.current && popup.current.remove(); m.flyTo({ center: [c.lng, c.lat], zoom: 11.5, duration: reducedMotion() ? 0 : 2200, essential: true }); });
+    if (pl.length) z.textContent = t('p_zoom_city');
+    z.addEventListener('click', () => { popup.current && popup.current.remove(); m.flyTo({ center: [c.lng, c.lat], zoom: pl.length ? 12 : 11.5, duration: reducedMotion() ? 0 : 2200, essential: true }); });
     el.appendChild(z);
     popup.current && popup.current.remove();
     popup.current = new maplibregl.Popup({ closeButton: true, closeOnClick: true, offset: 14, className: 'at-map-pop', maxWidth: '260px' }).setLngLat([c.lng, c.lat]).setDOMContent(el).addTo(m);
@@ -283,6 +333,15 @@ export default function Earth({ data, slugs, height, query = '', replay = null, 
     setShow(null); busy.current = false;
     onReplayEnd && onReplayEnd();
   }, [data, slugs, ready, onReplayEnd]);
+
+  // ?focus=lat,lng[,zoom] opens the Earth on a place (used by the admin's «روی کره» links)
+  useEffect(() => {
+    const m = map.current, f = String(focus || '').split(',').map(Number);
+    if (!m || !ready || f.length < 2 || !f.slice(0, 2).every(Number.isFinite) || Math.abs(f[0]) > 90 || Math.abs(f[1]) > 180) return;
+    busy.current = true; clearTimeout(idle.current);
+    m.jumpTo({ center: [f[1], f[0]], zoom: Number.isFinite(f[2]) ? Math.min(16, Math.max(1, f[2])) : 12 });
+    updateCrumb(m);
+  }, [focus, ready]);
 
   useEffect(() => { if (replay && ready && data) { const id = setTimeout(() => startReplay(replay === 'all' ? null : replay), 400); return () => clearTimeout(id); } }, [replay, ready, data]);
   useEffect(() => () => { ctl.current.stop = true; }, []);
