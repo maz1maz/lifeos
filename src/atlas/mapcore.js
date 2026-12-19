@@ -37,5 +37,16 @@ export function arc(a, b, n = 64) {
   return out;
 }
 
+// initial compass bearing from a to b ([lng, lat] pairs), degrees clockwise from north
+export function bearingBetween(a, b) {
+  const r = Math.PI / 180, l1 = a[1] * r, l2 = b[1] * r, dl = (b[0] - a[0]) * r;
+  const y = Math.sin(dl) * Math.cos(l2), x = Math.cos(l1) * Math.sin(l2) - Math.sin(l1) * Math.cos(l2) * Math.cos(dl);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+
+export const easeInOutCubic = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+export { earthQuality } from './quality.js';
+
 export default maplibregl;
 export { maplibregl };

@@ -18,6 +18,18 @@ function flags() {
   };
 }
 
+// NASA Blue Marble tiles and globe textures (built once by scripts/atlas-earth-assets.py)
+const EARTH = resolve('src/atlas/earth-assets');
+function earth() {
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(resolve(d, e.name)) : [resolve(d, e.name)]);
+  return {
+    name: 'atlas-earth',
+    generateBundle() {
+      for (const f of walk(EARTH)) if (f.endsWith('.webp')) this.emitFile({ type: 'asset', fileName: 'earth/' + f.slice(EARTH.length + 1).replace(/\\/g, '/'), source: fs.readFileSync(f) });
+    },
+  };
+}
+
 const STUB = resolve('src/atlas/globe-stubs.js');
 
 export default defineConfig({
@@ -25,7 +37,7 @@ export default defineConfig({
   root: 'src/atlas',
   publicDir: false,
   base: '/atlas-app/',
-  plugins: [react(), flags()],
+  plugins: [react(), flags(), earth()],
   worker: { format: 'iife' }, // MapLibre loads src/atlas/rtl-plugin.js as a classic script
   build: {
     outDir: '../../public/atlas-app',

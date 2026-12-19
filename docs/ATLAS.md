@@ -160,3 +160,9 @@ node test/atlas-smoke.js
 - No server-side image processing: HEIC/very large images without a browser-made derivative stay owner-only.
 - Videos up to 95 MB per file (Worker request limit); larger files would need direct R2 uploads with S3 credentials.
 - Rate limits are per Worker isolate (in-memory), like the rest of the site.
+
+## Earth imagery (cinematic globe)
+- Far view of `/atlas/globe` (MapLibre) uses self-hosted NASA Blue Marble raster tiles (`/atlas-app/earth/tiles/{z}/{x}/{y}.webp`, 512 px, z0–3) that fade into the OpenFreeMap vector style from zoom ~4.5 to 7.5.
+- The landing 3D globe (`globe.jsx` + `cinematic.js`) uses `day-4k/2k`, `bump-2k`, `water-2k` (shiny oceans) and `clouds-2k`, plus a generated star field. Device tier from `quality.js` picks resolution, clouds and star count.
+- Source files live in `src/atlas/earth-assets/` (committed, ~2.8 MB) and are copied to `public/atlas-app/earth/` by `vite.atlas.config.mjs`.
+- Rebuild them with `python3 scripts/atlas-earth-assets.py <fair_clouds_4k.png>` (sources: `node_modules/three-globe/example/img/` — NASA imagery; clouds from turban/webgl-earth).
