@@ -1584,7 +1584,7 @@ traffic غیرقابل‌شمارش (U) است: "There is a lot of traffic." (ن
 
 **نکته آیلتس (Topic):** "I usually watch films with my sister because we like the same kind of films — mostly comedies and award-winning dramas. We read a review of the film before we choose."
 
-## جلسه ۳۲ (ترم تازه — جلسهٔ ۲): شهر من، زندگی شهری و collocation موسیقی
+## جلسه ۳۲ (ترم تازه — جلسهٔ ۲): شهر من، زندگی شهری، سفارش در رستوران و collocation موسیقی
 
 **برنامهٔ جلسه:** ۱) Collocation — ۲) Voc 35 — ۳) Story 1 — ۴) Topic — ۵) Listen Here, Unit 2 — ۶) Writing (۵۰ کلمه). جلسهٔ بعد: پنجشنبه ۲۶ آذر ۱۴۰۵، ساعت ۱۲ تا ۱:۳۰.
 
@@ -1688,7 +1688,47 @@ traffic غیرقابل‌شمارش (U) است: "There is a lot of traffic." (ن
 
 **نکته:** folk را /foʊk/ تلفظ کن (حرف l خوانده نمی‌شود)؛ live در live music هم /laɪv/ است.
 
-## جلسه ۳۳ (ترم تازه — جلسهٔ ۳): روستا، خرید، سفارش در رستوران و collocation زندگی
+### سفارش در رستوران — Unit 8 (Student's Book)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| take an order | /teɪk ən ˈɔːrdər/ | سفارش گرفتن | The waiter took our order. |
+| appetizer {Am.} = starter {Br.} | /ˈæpɪtaɪzər/ | پیش‌غذا | Would you like an appetizer? |
+| main dish | /meɪn dɪʃ/ | غذای اصلی | For the main dish, I'll have steak. |
+| side dish | /saɪd dɪʃ/ | غذای جانبی، دورچین | Mashed potatoes as a side dish. |
+| dessert (n.) | /dɪˈzɜːrt/ | دسر | Vanilla ice cream for dessert. |
+| another minute | /əˈnʌðər ˈmɪnɪt/ | یک دقیقهٔ دیگر | Can we have another minute to decide? |
+| item (n.) | /ˈaɪtəm/ | قلم، مورد (در منو) | There are ten items on the menu. |
+| add (v.) | /æd/ | اضافه کردن | Can I add a salad? |
+| category (n.) | /ˈkætəɡɔːri/ | دسته، طبقه | Desserts are the last category on the menu. |
+| menu (n.) | /ˈmenjuː/ | منو | Can I see the menu? |
+| fried chicken | /fraɪd ˈtʃɪkɪn/ | مرغ سرخ‌شده | I'll have the fried chicken. |
+| grilled chicken | /ɡrɪld ˈtʃɪkɪn/ | مرغ کبابی | Grilled chicken with salad. |
+| roast beef | /roʊst biːf/ | گوشت گاو بریان | Roast beef and vegetables. |
+| baked fish | /beɪkt fɪʃ/ | ماهی پخته در فر | The baked fish is delicious. |
+| lamb (n.) | /læm/ | گوشت بره | Lamb with rice, please. |
+| steak (n.) | /steɪk/ | استیک | How would you like your steak? |
+| lasagna (n.) | /ləˈzɑːnjə/ | لازانیا (غذای ایتالیایی) | I'll have the lasagna. |
+| shrimp cocktail | /ʃrɪmp ˈkɒkteɪl/ | کوکتل میگو (پیش‌غذای میگو و سس) | A shrimp cocktail to start. |
+| crab (n.) | /kræb/ | خرچنگ | Crab salad, please. |
+| spinach dip | /ˈspɪnɪdʒ dɪp/ | دیپ اسفناج (سس غلیظ، شبیه بورانی) | Chips with spinach dip. |
+| spring roll = egg roll | /sprɪŋ roʊl/ | اسپرینگ رول (پیش‌غذای چینی) | We ordered spring rolls. |
+| steamed rice | /stiːmd raɪs/ | برنج دم‌کرده (بخارپز) | Chicken curry with steamed rice. |
+| mashed potatoes | /mæʃt pəˈteɪtoʊz/ | پورهٔ سیب‌زمینی | Steak with mashed potatoes. |
+| onion rings | /ˈʌnjən rɪŋz/ | پیاز حلقه‌ای سوخاری | A side of onion rings. |
+| tortilla chips | /tɔːrˈtiːə tʃɪps/ | چیپس نان ذرت (غذای مکزیکی) | Tortilla chips and salsa. |
+| salsa (n.) — sauce | /ˈsælsə/ | سالسا — سس | Mexican food is often served with salsa. |
+| raw (adj.) | /rɔː/ | خام | Sushi uses raw fish. |
+| vanilla (n.) | /vəˈnɪlə/ | وانیل | Vanilla ice cream, please. |
+| soda (n.) | /ˈsoʊdə/ | نوشابهٔ گازدار، سودا | A soda, please. |
+| lemonade (n.) | /ˌleməˈneɪd/ | لیموناد، شربت آبلیمو | A glass of lemonade. |
+| iced tea / peach iced tea | /aɪst tiː/ | چای سرد (با یخ) / چای سرد هلو | I'd like a peach iced tea. |
+| pretty (adv.) | /ˈprɪti/ | ۱) نسبتاً (= fairly) ۲) خیلی (= very) | The food was pretty good. |
+| I'm saving room for dessert. | /ruːm/ | جا برای دسر نگه می‌دارم | No starter, thanks — I'm saving room for dessert. |
+
+**مکالمه نمونه:** "Are you ready to order?" — "Can we have another minute?" … "I'll have the spinach dip as an appetizer, then the grilled chicken with a side dish of mashed potatoes. No dessert for me — well, actually, I'm saving room for dessert!"
+
+## جلسه ۳۳ (ترم تازه — جلسهٔ ۳): روستا، خرید و collocation زندگی
 
 ### Collocation: life (زندگی)
 
@@ -1786,43 +1826,3 @@ traffic غیرقابل‌شمارش (U) است: "There is a lot of traffic." (ن
 | deliver (v.) | /dɪˈlɪvər/ | تحویل دادن، رساندن | They deliver free of charge. |
 
 **نکته آیلتس (Part 1 — Shopping):** "I prefer small shops because they're friendlier, but the hypermarket is more convenient. I usually do the shopping online and they deliver it the same day."
-
-### سفارش در رستوران — Unit 8 (Student's Book)
-
-| English | تلفظ | معنی فارسی | مثال |
-| --- | --- | --- | --- |
-| take an order | /teɪk ən ˈɔːrdər/ | سفارش گرفتن | The waiter took our order. |
-| appetizer {Am.} = starter {Br.} | /ˈæpɪtaɪzər/ | پیش‌غذا | Would you like an appetizer? |
-| main dish | /meɪn dɪʃ/ | غذای اصلی | For the main dish, I'll have steak. |
-| side dish | /saɪd dɪʃ/ | غذای جانبی، دورچین | Mashed potatoes as a side dish. |
-| dessert (n.) | /dɪˈzɜːrt/ | دسر | Vanilla ice cream for dessert. |
-| another minute | /əˈnʌðər ˈmɪnɪt/ | یک دقیقهٔ دیگر | Can we have another minute to decide? |
-| item (n.) | /ˈaɪtəm/ | قلم، مورد (در منو) | There are ten items on the menu. |
-| add (v.) | /æd/ | اضافه کردن | Can I add a salad? |
-| category (n.) | /ˈkætəɡɔːri/ | دسته، طبقه | Desserts are the last category on the menu. |
-| menu (n.) | /ˈmenjuː/ | منو | Can I see the menu? |
-| fried chicken | /fraɪd ˈtʃɪkɪn/ | مرغ سرخ‌شده | I'll have the fried chicken. |
-| grilled chicken | /ɡrɪld ˈtʃɪkɪn/ | مرغ کبابی | Grilled chicken with salad. |
-| roast beef | /roʊst biːf/ | گوشت گاو بریان | Roast beef and vegetables. |
-| baked fish | /beɪkt fɪʃ/ | ماهی پخته در فر | The baked fish is delicious. |
-| lamb (n.) | /læm/ | گوشت بره | Lamb with rice, please. |
-| steak (n.) | /steɪk/ | استیک | How would you like your steak? |
-| lasagna (n.) | /ləˈzɑːnjə/ | لازانیا (غذای ایتالیایی) | I'll have the lasagna. |
-| shrimp cocktail | /ʃrɪmp ˈkɒkteɪl/ | کوکتل میگو (پیش‌غذای میگو و سس) | A shrimp cocktail to start. |
-| crab (n.) | /kræb/ | خرچنگ | Crab salad, please. |
-| spinach dip | /ˈspɪnɪdʒ dɪp/ | دیپ اسفناج (سس غلیظ، شبیه بورانی) | Chips with spinach dip. |
-| spring roll = egg roll | /sprɪŋ roʊl/ | اسپرینگ رول (پیش‌غذای چینی) | We ordered spring rolls. |
-| steamed rice | /stiːmd raɪs/ | برنج دم‌کرده (بخارپز) | Chicken curry with steamed rice. |
-| mashed potatoes | /mæʃt pəˈteɪtoʊz/ | پورهٔ سیب‌زمینی | Steak with mashed potatoes. |
-| onion rings | /ˈʌnjən rɪŋz/ | پیاز حلقه‌ای سوخاری | A side of onion rings. |
-| tortilla chips | /tɔːrˈtiːə tʃɪps/ | چیپس نان ذرت (غذای مکزیکی) | Tortilla chips and salsa. |
-| salsa (n.) — sauce | /ˈsælsə/ | سالسا — سس | Mexican food is often served with salsa. |
-| raw (adj.) | /rɔː/ | خام | Sushi uses raw fish. |
-| vanilla (n.) | /vəˈnɪlə/ | وانیل | Vanilla ice cream, please. |
-| soda (n.) | /ˈsoʊdə/ | نوشابهٔ گازدار، سودا | A soda, please. |
-| lemonade (n.) | /ˌleməˈneɪd/ | لیموناد، شربت آبلیمو | A glass of lemonade. |
-| iced tea / peach iced tea | /aɪst tiː/ | چای سرد (با یخ) / چای سرد هلو | I'd like a peach iced tea. |
-| pretty (adv.) | /ˈprɪti/ | ۱) نسبتاً (= fairly) ۲) خیلی (= very) | The food was pretty good. |
-| I'm saving room for dessert. | /ruːm/ | جا برای دسر نگه می‌دارم | No starter, thanks — I'm saving room for dessert. |
-
-**مکالمه نمونه:** "Are you ready to order?" — "Can we have another minute?" … "I'll have the spinach dip as an appetizer, then the grilled chicken with a side dish of mashed potatoes. No dessert for me — well, actually, I'm saving room for dessert!"
