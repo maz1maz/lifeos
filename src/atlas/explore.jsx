@@ -1,11 +1,11 @@
 // Explorer: Globe / Map / Gallery / Timeline over the same URL filters (?q, year, continent, type, favorite, country, city).
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Globe2, Map as MapIcon, Images, CalendarRange, Search, X } from 'lucide-react';
 import { useI18n, TYPES, ATLAS_CONTINENTS } from './i18n.js';
 import { useApi, useLocation, navigate, setQuery, getJson, useMapInfo } from './api.js';
 import { Loader, Segmented, BoardingPass, Polaroid, Reveal, Viewer, Empty, ErrorState, Flag, A } from './ui.jsx';
 
-const Globe = lazy(() => import('./globe.jsx'));
+const Earth = lazy(() => import('./earth.jsx'));
 const AtlasMap = lazy(() => import('./map.jsx'));
 const FILTERS = ['q', 'year', 'continent', 'type', 'favorite', 'country', 'city'];
 
@@ -29,7 +29,7 @@ export default function Explorer({ view }) {
       </div>
       <FilterBar f={f} view={view} />
       <div className="at-view" key={view}>
-        {view === 'globe' && <GlobeView f={f} fq={fq} query={query} />}
+        {view === 'globe' && <GlobeView f={f} fq={fq} query={query} replay={qs.get('replay')} />}
         {view === 'map' && <MapView f={f} fq={fq} />}
         {view === 'gallery' && <GalleryView f={f} />}
         {view === 'timeline' && <TimelineView fq={fq} />}
@@ -82,12 +82,13 @@ function useFilteredSlugs(fq) {
   return useMemo(() => (fq && r.data ? new Set(r.data.items.map(x => x.slug)) : null), [fq, r.data]);
 }
 
-function GlobeView({ fq, query }) {
+function GlobeView({ fq, query, replay }) {
   const g = useApi('/api/atlas/globe'), slugs = useFilteredSlugs(fq);
+  const ended = useCallback(() => setQuery({ replay: null }), []);
   if (g.error) return <ErrorState error={g.error} onRetry={g.reload} />;
   return (
     <div className="at-split">
-      <div className="at-split-main"><Suspense fallback={<Loader />}>{g.data ? <Globe data={g.data} slugs={slugs} query={query} height="min(72vh, 680px)" /> : <Loader />}</Suspense></div>
+      <div className="at-split-main"><Suspense fallback={<Loader />}>{g.data ? <Earth data={g.data} slugs={slugs} query={query} replay={replay} onReplayEnd={ended} height="min(76vh, 720px)" /> : <Loader />}</Suspense></div>
       <aside className="at-split-side"><TripList fq={fq} /></aside>
     </div>
   );

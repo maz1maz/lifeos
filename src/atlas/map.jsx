@@ -2,30 +2,13 @@
 // contributors) unless the owner set another style in the admin settings. Clustered points, optional numbered pins,
 // recorded routes, a compass that follows the bearing (detail 17), fullscreen, Persian labels via the bundled RTL plugin.
 import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
-import * as maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import rtlUrl from './rtl-plugin.js?worker&url';
 import { Plus, Minus, Maximize2, Minimize2 } from 'lucide-react';
 import { useI18n } from './i18n.js';
 import { reducedMotion, cssVar } from './api.js';
+import maplibregl, { ensureRtl, localise as localiseAll, OFM, arc } from './mapcore.js';
 
-maplibregl.setWorkerUrl(workerUrl);
-let rtlStarted = false;
-function ensureRtl() { if (rtlStarted) return; rtlStarted = true; try { maplibregl.setRTLTextPlugin(rtlUrl, true).catch(() => {}); } catch (e) {} }
-
-const OFM = 'https://tiles.openfreemap.org/styles/';
 const styleFor = custom => custom || OFM + (document.documentElement.dataset.mode === 'light' ? 'positron' : 'dark');
-
-// labels in the reader's language where OSM has them (name:fa / name:en), else the local name
-function localise(map, lang) {
-  for (const layer of map.getStyle().layers || []) {
-    if (layer.type !== 'symbol' || layer.source === 'pts' || layer.source === 'routes') continue;
-    const tf = map.getLayoutProperty(layer.id, 'text-field');
-    if (!tf || !JSON.stringify(tf).includes('name')) continue;
-    map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name:' + lang], ['get', 'name']]);
-  }
-}
+const localise = (map, lang) => localiseAll(map, lang, ['pts', 'routes']);
 
 const AtlasMap = forwardRef(function AtlasMap({ points = [], routes = [], numbered = false, cluster = true, active, onSelect, styleUrl, attribution, height = 420, cooperative = false, fitKey }, ref) {
   const i = useI18n(), { t } = i;
@@ -142,5 +125,5 @@ function pointGeo(points) {
   return { type: 'FeatureCollection', features: points.filter(p => p.lat != null && p.lng != null).map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { id: p.id, n: p.n || 0, planned: !!p.planned } })) };
 }
 function routeGeo(routes) {
-  return { type: 'FeatureCollection', features: routes.filter(r => r.from.lat != null && r.to.lat != null).map(r => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: [[r.from.lng, r.from.lat], [r.to.lng, r.to.lat]] }, properties: {} })) };
+  return { type: 'FeatureCollection', features: routes.filter(r => r.from.lat != null && r.to.lat != null).map(r => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: arc(r.from, r.to) }, properties: {} })) };
 }

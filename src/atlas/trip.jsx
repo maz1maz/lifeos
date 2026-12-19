@@ -1,6 +1,6 @@
 // Trip story (/atlas/trip/:slug) and memory page (/atlas/memory/:id).
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { Plane, TrainFront, Car, Bus, Ship, Route as RouteIcon, MapPin, CalendarDays, Images, Star, Utensils, Heart, Music, Users, BedDouble, ExternalLink, QrCode, CloudSun, Smile, Tag, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Plane, TrainFront, Car, Bus, Ship, Route as RouteIcon, MapPin, CalendarDays, Images, Star, Utensils, Heart, Music, Users, BedDouble, ExternalLink, QrCode, CloudSun, Smile, Tag, ArrowRight, ArrowLeft, Clapperboard } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useI18n } from './i18n.js';
 import { useApi, useMapInfo, reducedMotion, SHARE } from './api.js';
@@ -99,6 +99,7 @@ export function TripPage({ slug }) {
           <ol>{trip.segments.map((s, k) => { const Ic = SEG_ICON[s.kind] || RouteIcon; const To = i.dir === 'rtl' ? ArrowLeft : ArrowRight; return (
             <li key={k}><Ic size={17} aria-hidden="true" /><span><span className="at-route-ft"><b>{s.from_name || s.from_code}</b><To size={13} aria-hidden="true" /><b>{s.to_name || s.to_code}</b></span><small>{[i.seg(s.kind), s.carrier, s.depart_date && i.date(s.depart_date), s.distance_km ? t('km_n', { n: num(s.distance_km) }) + ' (' + t('estimated') + ')' : ''].filter(Boolean).join(' · ')}</small></span></li>
           ); })}</ol>
+          <A className="at-btn ghost at-replay-link" href={'/atlas/globe?replay=' + encodeURIComponent(trip.slug)}><Clapperboard size={16} aria-hidden="true" />{t('e_replay_trip')}</A>
         </Reveal>}
 
         {mems.length > 0 && <section className="at-journal-wrap">

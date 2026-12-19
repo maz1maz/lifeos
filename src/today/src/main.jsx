@@ -1847,11 +1847,12 @@ setTimeout(() => flushOutbox(), 1500); // captures queued offline in an earlier 
 // Sign out: end the session, then drop this device's cached API data and per-account preferences.
 // Account-private browser data removed on sign-out so the next account on this browser never sees it (B02):
 // IELTS drafts, the language tutor history and the vocabulary cache.
-const PRIVATE_LS = k => /^lifeos-ielts-/.test(k) || k === 'lifeos-vocab-tutor' || /^ielts7000\.v1::/.test(k);
+const PRIVATE_LS = k => /^lifeos-ielts-/.test(k) || /^lifeos-atlas-/.test(k) || k === 'lifeos-vocab-tutor' || /^ielts7000\.v1::/.test(k);
 async function signOut() {
   // B13: queued saves are sent (or the user agrees to drop them) before anything is cleared, and the server
   // must confirm the session is revoked; on failure nothing is cleared and the user stays signed in.
-  const unsent = await flushRowSaves();
+  let atlasUnsent = 0; try { atlasUnsent = (JSON.parse(localStorage.getItem('lifeos-atlas-outbox') || '[]') || []).length; } catch {}
+  const unsent = (await flushRowSaves()) + atlasUnsent;
   if (unsent && !confirm(`${unsent.toLocaleString('fa-IR')} تغییر هنوز به سرور نرسیده و با خروج از بین می‌رود. باز هم خارج می‌شوی؟`)) return;
   let ok = false;
   try { const r = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }); ok = r.ok || r.status === 401; } catch {} // 401 = session already gone
