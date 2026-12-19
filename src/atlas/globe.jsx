@@ -100,6 +100,7 @@ export default function AtlasGlobe({ data, slugs, compact = false, height, query
     recolour();
     const cities = (data.cities || []).filter(keep).map(c => ({ ...c, _type: 'city' }));
     const wish = layers.wish ? (data.wishlist || []).filter(w => w.lat != null && w.lng != null).map(w => ({ ...w, _type: 'wish' })) : [];
+    declutter([...cities, ...wish]);
     globe.htmlElementsData([...cities, ...wish]).htmlLat('lat').htmlLng('lng').htmlAltitude(0.016).htmlElement(d => marker(d, i, t));
     const routes = layers.routes ? (data.routes || []).filter(r => !slugs || slugs.has(r.trip_slug)) : [];
     const p = palette(), still = reducedMotion();
@@ -140,10 +141,17 @@ export default function AtlasGlobe({ data, slugs, compact = false, height, query
 }
 
 // detail 5 — city pin with a floating location card (DOM built with textContent: nothing from the data is parsed as HTML)
+// pins closer than ~350 km share one label: the most visited/recent keeps it, the rest show theirs on hover
+function declutter(list) {
+  const km = (a, b) => { const r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r; const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 12742 * Math.asin(Math.min(1, Math.sqrt(h))); };
+  const order = [...list].sort((a, b) => (a._type === 'wish') - (b._type === 'wish') || (b.visits || 0) - (a.visits || 0) || String(b.last_date || '').localeCompare(String(a.last_date || '')));
+  const kept = [];
+  for (const d of order) { d._nolabel = kept.some(k => km(k, d) < 350); if (!d._nolabel) kept.push(d); }
+}
 function marker(d, i, t) {
   const el = document.createElement(d._type === 'wish' ? 'span' : 'button');
   el.dir = i.dir;
-  el.className = 'at-pin ' + (d._type === 'wish' ? 'wish' : d.planned ? 'planned' : 'visited') + (d.favorite ? ' fav' : '');
+  el.className = 'at-pin ' + (d._type === 'wish' ? 'wish' : d.planned ? 'planned' : 'visited') + (d.favorite ? ' fav' : '') + (d._nolabel ? ' nolabel' : '');
   const name = d.city || i.country(d.country);
   if (d._type !== 'wish') { el.type = 'button'; el.setAttribute('aria-label', name + ' — ' + i.country(d.country)); }
   const dot = document.createElement('i'); el.appendChild(dot);

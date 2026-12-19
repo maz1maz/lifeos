@@ -181,6 +181,9 @@ async function main() {
   check('on-this-day default stays Gregorian (Dec 18)', gOtd.some(x => x.title === 'Dec 18') && !gOtd.some(x => x.title === 'Azar 27'));
   await mk({ trip_id: pid, title: 'Esfand 30', local_date: '2025-03-20', visibility: 'public' });
   check('Esfand 30 memory shows on Esfand 29 of a year without a 30th (1404)', (await call('/api/atlas/memories/on-this-day?date=2026-03-20&cal=jalali')).json.items.some(x => x.title === 'Esfand 30'));
+  const F = (a, b) => ({ from_code: a, to_code: b });
+  check('arrival code: multi-leg one-way ends at the last leg', atlasLib.arrivalCode([F('IKA', 'MCT'), F('MCT', 'KUL'), F('KUL', 'LOP')]) === 'LOP');
+  check('arrival code: round trip skips the flight home', atlasLib.arrivalCode([F('IKA', 'DXB'), F('DXB', 'NRT'), F('NRT', 'IKA')]) === 'NRT' && atlasLib.arrivalCode([F('IKA', 'CDG')]) === 'CDG' && atlasLib.arrivalCode([]) === null);
   check('jalaliParts: 2025-03-21 is 1 Farvardin 1404', atlasLib.jalaliParts('2025-03-21').join('/') === '1404/1/1');
   check('/api/atlas passes cal through to on_this_day', Array.isArray((await call('/api/atlas?cal=jalali')).json.on_this_day));
   check('hidden-date trips stay out of on-this-day for visitors', (await mk({ trip_id: ist, title: 'Hidden date', local_date: '2023-' + today.slice(5), visibility: 'public' })).status === 201 && !(await call('/api/atlas/memories/on-this-day')).json.items.some(x => x.title === 'Hidden date'));

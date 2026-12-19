@@ -348,6 +348,13 @@ function indexes(acc) {
   return { mediaByTrip, mediaByMemory, memByTrip };
 }
 
+// the trip's arrival is the last outbound flight: on a round trip, the leg before the one that flies home
+export function arrivalCode(flights) {
+  if (!flights.length) return null;
+  const home = flights[0].from_code, last = flights[flights.length - 1];
+  const out = flights.length > 1 && home && last.to_code === home ? flights[flights.length - 2] : last;
+  return out.to_code || null;
+}
 function tripCard(t, v, ix, n) {
   const media = ix.mediaByTrip.get(t.id) || [];
   const km = t.segments.reduce((a, s) => a + haversineKm(s.from_lat, s.from_lng, s.to_lat, s.to_lng), 0);
@@ -355,7 +362,7 @@ function tripCard(t, v, ix, n) {
   return tripCore(t, v, {
     trip_number: n, cover: coverOf(t, ix.mediaByTrip, v), photo_count: media.filter(x => x.kind === 'image').length, video_count: media.filter(x => x.kind === 'video').length,
     memory_count: (ix.memByTrip.get(t.id) || []).length, distance_km: Math.round(km), distance_estimated: true,
-    departure_code: flights[0] ? flights[0].from_code : null, arrival_code: flights[0] ? flights[0].to_code : null,
+    departure_code: flights[0] ? flights[0].from_code : null, arrival_code: arrivalCode(flights),
     intro_excerpt: String(t.intro || '').replace(/[#*_>`\[\]]/g, '').slice(0, 220),
   });
 }

@@ -83,6 +83,7 @@ export function BoardingPass({ trip, compact }) {
   const i = useI18n(), { t, num, digits } = i;
   const from = trip.departure_code || '', to = trip.arrival_code || (trip.country ? trip.country.code : '');
   const cover = trip.cover && (trip.cover.thumb || trip.cover.display);
+  const stub = (trip.city || i.country(trip.country) || '').slice(0, 14);
   return (
     <A href={`/atlas/trip/${encodeURIComponent(trip.slug)}`} className={`at-pass ${compact ? 'compact' : ''}`} aria-label={`${trip.title} — ${i.country(trip.country)}`}>
       <span className="at-pass-main">
@@ -100,7 +101,7 @@ export function BoardingPass({ trip, compact }) {
         </span>
       </span>
       <span className="at-pass-stub">
-        {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <span className="at-pass-city">{(trip.city || i.country(trip.country) || '').slice(0, 14)}</span>}
+        {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <span className="at-pass-city" style={{ '--len': Math.max(6, stub.length) }} dir="auto">{stub}</span>}
         <span className="at-pass-counts">
           {trip.photo_count ? <span><Images size={12} aria-hidden="true" />{num(trip.photo_count)}</span> : null}
           {trip.memory_count ? <span><MapPin size={12} aria-hidden="true" />{num(trip.memory_count)}</span> : null}
