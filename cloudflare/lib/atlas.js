@@ -3,6 +3,8 @@
 //                   statistics,globe,passport,wishlist,achievements}
 //   Owner writes:   /api/admin/atlas/*  (trips, memories, media, wishlist, share-links, settings, export, import, trash)
 //   Media:          /atlas-media/:id/:variant   (variant = thumb | display | original)
+//   Places:         /api/admin/atlas/places[/search|/:id]  famous places per city (OpenStreetMap + Wikidata), seen / liked marks;
+//                   the globe shows the owner every kept place and visitors only places marked seen on accessible trips.
 // Data lives in the atlas_* tables (cloudflare/migrations/0001_atlas_init.sql) of the existing D1 database
 // (binding ATLAS_DB if present, else DB); files live in the private R2 bucket bound as ATLAS_MEDIA.
 //
@@ -16,6 +18,7 @@
 //  - Public image derivatives are re-encoded in the browser and rejected here if they still carry EXIF/XMP.
 import { makeHelpers } from './helpers.js';
 import { ATLAS_WORLD_TOTAL, ATLAS_CONTINENTS, countryRow } from './atlas-countries.js';
+import { fetchFamous, searchNear, PLACE_KINDS } from './atlas-places.js';
 
 export const VISIBILITY = ['private', 'unlisted', 'public'];
 export const TRAVEL_TYPES = ['leisure', 'business', 'family', 'solo', 'friends', 'romantic', 'adventure', 'study', 'pilgrimage', 'road-trip', 'other'];
@@ -638,7 +641,7 @@ async function routePublic(request, env, url, p) {
     if (v.isOwner) { const fresh = items.filter(a => a.unlocked && !stored.some(s => s.code === a.code)); if (fresh.length) await adb(env).batch(fresh.map(a => adb(env).prepare('INSERT OR IGNORE INTO atlas_achievements (owner_id, code, unlocked_at) VALUES (?,?,?)').bind(v.ownerId, a.code, a.unlocked_at))); }
     return jsonRes(200, { items }, cache);
   }
-  if (p === '/api/atlas/globe') return jsonRes(200, globeData(acc, v, ix, today), cache);
+  if (p === '/api/atlas/globe') { const g = globeData(acc, v, ix, today); g.places = await globePlaces(env, v, acc, g); g.can_mark = v.isOwner; return jsonRes(200, g, cache); }
   if (p === '/api/atlas/passport') return jsonRes(200, passportData(acc, v, ix, today, nums), cache);
   if (p === '/api/atlas/wishlist') return jsonRes(200, { items: acc.wishlist.map(w => wishOut(w, v)) }, cache);
   throw new HttpError(404, 'مسیر پیدا نشد.', 'not_found');
@@ -675,6 +678,98 @@ export function onThisDay(acc, v, ix, today, cal) {
   }).sort((a, b) => b.local_date.localeCompare(a.local_date)).map(m => ({ ...memoryOut(m, v, acc.tripById.get(m.trip_id), ix.mediaByMemory.get(m.id)), years_ago: jal ? jy - jalaliParts(m.local_date)[0] : y - Number(m.local_date.slice(0, 4)) }));
 }
 
+// ───────────────────────── famous places ─────────────────────────
+const cityKey = (cc, city) => String(cc || '').toUpperCase() + '|' + normFa(city);
+function placeOut(r) { return { id: r.id, city_key: r.city_key, name: r.name, name_fa: r.name_fa, name_en: r.name_en, kind: r.kind, lat: r.lat, lng: r.lng, seen: !!r.seen_at, seen_at: r.seen_at, liked: !!r.liked, note: r.note || '', trip_id: r.trip_id, source: r.source, wikidata: r.wikidata }; }
+// a database that has not run migration 0002 yet answers 503 not_migrated instead of crashing
+async function placesTable(env, fn) {
+  try { return await fn(); } catch (e) { if (/no such table/i.test(String(e && e.message))) throw new HttpError(503, 'جدول جاذبه‌ها هنوز ساخته نشده (migration 0002 را اجرا کنید).', 'not_migrated'); throw e; }
+}
+// owner: every kept place in the globe's cities; visitors: only places marked seen, in cities of trips they can see,
+// never where a trip hides its exact coordinates, and never tied to a trip they cannot see
+async function globePlaces(env, v, acc, g) {
+  if (!v.ownerId || !g.cities.length) return [];
+  let rows;
+  try { rows = await placesTable(env, async () => (await adb(env).prepare('SELECT * FROM atlas_places WHERE owner_id=? AND hidden=0 ORDER BY score DESC').bind(v.ownerId).all()).results || []); }
+  catch (e) { if (e.code === 'not_migrated') return []; throw e; }
+  const open = new Map(g.cities.map(c => [c.key, c]));
+  const tripIds = new Set(acc.trips.map(t => t.id));
+  return rows.filter(r => {
+    const c = open.get(r.city_key); if (!c) return false;
+    if (v.isOwner) return true;
+    return !!r.seen_at && !c.hide_coords && !c.planned && (!r.trip_id || tripIds.has(r.trip_id));
+  }).map(r => { const o = placeOut(r); if (!v.isOwner) { delete o.note; delete o.trip_id; delete o.source; delete o.seen_at; } return o; });
+}
+function cityArgs(url, d = {}) {
+  const get = k => (d[k] !== undefined ? d[k] : url.searchParams.get(k));
+  const cc = String(get('cc') || '').toUpperCase(), city = str(get('city'), 120), lat = Number(get('lat')), lng = Number(get('lng'));
+  if (!countryRow(cc) || !city) throw invalid(['city']);
+  return { cc, city, key: cityKey(cc, city), lat: Number.isFinite(lat) && Math.abs(lat) <= 90 ? lat : null, lng: Number.isFinite(lng) && Math.abs(lng) <= 180 ? lng : null };
+}
+async function routePlaces(request, env, url, p, v, A) {
+  const M = request.method, H = makeHelpers(env);
+  const list = async key => (await A.prepare('SELECT * FROM atlas_places WHERE owner_id=? AND city_key=? AND hidden=0 ORDER BY score DESC, name').bind(v.ownerId, key).all()).results.map(placeOut);
+  if (p === '/api/admin/atlas/places' && M === 'GET') {
+    const c = cityArgs(url);
+    const done = await placesTable(env, () => A.prepare('SELECT * FROM atlas_place_cities WHERE owner_id=? AND city_key=?').bind(v.ownerId, c.key).first());
+    let error = !done && (c.lat == null || c.lng == null) ? 'برای این شهر مختصات ثبت نشده؛ اول شهر را با جست‌وجو انتخاب کن.' : null;
+    if ((!done || url.searchParams.get('refresh') === '1') && c.lat != null && c.lng != null) {
+      const rl = H.checkRateLimit('atlas-places:' + v.ownerId, 30, 10 * 60e3);
+      if (!rl.ok) error = 'درخواست زیاد؛ چند دقیقهٔ دیگر دوباره امتحان کن.';
+      else {
+        try {
+          const found = await fetchFamous(c.lat, c.lng), t = nowIso();
+          const stmts = found.map(f => A.prepare('INSERT INTO atlas_places (id, owner_id, city_key, ref, name, name_fa, name_en, kind, lat, lng, wikidata, score, source, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(owner_id, city_key, ref) DO UPDATE SET name=excluded.name, name_fa=COALESCE(atlas_places.name_fa, excluded.name_fa), name_en=excluded.name_en, kind=excluded.kind, score=excluded.score, updated_at=excluded.updated_at')
+            .bind(uuid(), v.ownerId, c.key, f.ref, f.name, f.name_fa, f.name_en, f.kind, f.lat, f.lng, f.wikidata, f.score, 'osm', t, t));
+          stmts.push(A.prepare('INSERT INTO atlas_place_cities (owner_id, city_key, fetched_at, found) VALUES (?,?,?,?) ON CONFLICT(owner_id, city_key) DO UPDATE SET fetched_at=excluded.fetched_at, found=excluded.found').bind(v.ownerId, c.key, t, found.length));
+          await A.batch(stmts);
+        } catch (e) { console.error('atlas places fetch', c.key, e && e.message); error = 'فهرست جاذبه‌ها الان از OpenStreetMap دریافت نشد؛ کمی بعد دوباره امتحان کن.'; }
+      }
+    }
+    return jsonRes(200, { city_key: c.key, fetched: !!done || !error, error, items: await list(c.key) });
+  }
+  if (p === '/api/admin/atlas/places/search' && M === 'GET') {
+    const c = cityArgs(url), q = str(url.searchParams.get('q'), 80);
+    if (!q || c.lat == null || c.lng == null) throw invalid(['q']);
+    const rl = H.checkRateLimit('atlas-place-search:' + v.ownerId, 60, 60e3);
+    if (!rl.ok) throw new HttpError(429, 'جست‌وجوی زیاد؛ کمی صبر کن.', 'rate_limited');
+    let found;
+    try { found = await searchNear(c.lat, c.lng, q); } catch (e) { console.error('atlas place search', e && e.message); throw new HttpError(502, 'جست‌وجو الان در دسترس نیست؛ کمی بعد امتحان کن.', 'upstream'); }
+    const kept = new Set(await placesTable(env, async () => (await A.prepare('SELECT ref FROM atlas_places WHERE owner_id=? AND city_key=? AND hidden=0').bind(v.ownerId, c.key).all()).results.map(r => r.ref)) || []);
+    return jsonRes(200, { items: found.map(f => ({ ...f, kept: kept.has(f.ref) })) });
+  }
+  if (p === '/api/admin/atlas/places' && M === 'POST') {
+    const d = await readJson(request), c = cityArgs(url, d);
+    const name = str(d.name, 160), lat = Number(d.place_lat), lng = Number(d.place_lng), kind = PLACE_KINDS.includes(d.kind) ? d.kind : 'other';
+    if (!name || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw invalid(['place']);
+    const ref = /^osm:[nwr]\d{1,15}$/.test(String(d.ref || '')) ? d.ref : 'custom:' + uuid(), t = nowIso(), id = uuid();
+    const r = await placesTable(env, () => A.prepare('INSERT INTO atlas_places (id, owner_id, city_key, ref, name, kind, lat, lng, score, source, seen_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(owner_id, city_key, ref) DO UPDATE SET hidden=0, updated_at=excluded.updated_at')
+      .bind(id, v.ownerId, c.key, ref, name, kind, lat, lng, 1, ref.startsWith('custom:') ? 'custom' : 'search', d.seen ? t : null, t, t).run());
+    return jsonRes(201, { item: placeOut(await A.prepare('SELECT * FROM atlas_places WHERE owner_id=? AND city_key=? AND ref=?').bind(v.ownerId, c.key, ref).first()) });
+  }
+  const m = /^\/api\/admin\/atlas\/places\/([A-Za-z0-9-]{8,64})$/.exec(p);
+  if (m && M === 'PATCH') {
+    const row = await placesTable(env, () => A.prepare('SELECT * FROM atlas_places WHERE id=? AND owner_id=?').bind(m[1], v.ownerId).first());
+    if (!row) throw new HttpError(404, 'این جا پیدا نشد.', 'not_found');
+    const d = await readJson(request), f = {};
+    if (d.seen !== undefined) f.seen_at = d.seen ? (row.seen_at || nowIso()) : null;
+    if (d.liked !== undefined) f.liked = d.liked ? 1 : 0;
+    if (d.hidden !== undefined) f.hidden = d.hidden ? 1 : 0;
+    if (d.note !== undefined) f.note = str(d.note, 1000);
+    if (d.name_fa !== undefined) f.name_fa = str(d.name_fa, 160) || null;
+    if (d.trip_id !== undefined) {
+      if (d.trip_id && !(await A.prepare('SELECT 1 FROM atlas_trips WHERE id=? AND owner_id=? AND deleted_at IS NULL').bind(String(d.trip_id), v.ownerId).first())) throw invalid(['trip_id']);
+      f.trip_id = d.trip_id || null;
+    }
+    if (!Object.keys(f).length) throw invalid(['place']);
+    f.updated_at = nowIso();
+    const keys = Object.keys(f);
+    await A.prepare(`UPDATE atlas_places SET ${keys.map(k => k + '=?').join(',')} WHERE id=? AND owner_id=?`).bind(...keys.map(k => f[k]), m[1], v.ownerId).run();
+    return jsonRes(200, { item: placeOut(await A.prepare('SELECT * FROM atlas_places WHERE id=?').bind(m[1]).first()) });
+  }
+  return null;
+}
+
 function globeData(acc, v, ix, today) {
   const countries = new Map(), cities = new Map(), routes = [];
   for (const t of acc.trips) {
@@ -684,10 +779,10 @@ function globeData(acc, v, ix, today) {
     if (done) for (const c of tripCountries(t)) { const prev = countries.get(c) || { ...country(c), visits: 0, last_date: null }; prev.visits++; if (!prev.last_date || String(date) > String(prev.last_date)) prev.last_date = date; countries.set(c, prev); }
     for (const c of tripCities(t)) {
       if (c.lat == null || c.lng == null) continue;
-      const k = c.country_code + '|' + normFa(c.city), prev = cities.get(k);
-      const o = prev || { country: country(c.country_code), city: c.city, lat: hideC ? round1(c.lat) : c.lat, lng: hideC ? round1(c.lng) : c.lng, visits: 0, trips: [], favorite: false, planned: !done };
+      const k = cityKey(c.country_code, c.city), prev = cities.get(k);
+      const o = prev || { key: k, hide_coords: false, country: country(c.country_code), city: c.city, lat: hideC ? round1(c.lat) : c.lat, lng: hideC ? round1(c.lng) : c.lng, visits: 0, trips: [], favorite: false, planned: !done };
       if (done) { o.visits++; o.planned = false; }
-      o.favorite = o.favorite || !!t.favorite;
+      o.favorite = o.favorite || !!t.favorite; o.hide_coords = o.hide_coords || hideC;
       o.trips.push({ slug: t.slug, title: t.title, date, cover: coverOf(t, ix.mediaByTrip, v) });
       o.first_date = o.first_date && o.first_date < date ? o.first_date : date; o.last_date = o.last_date && o.last_date > date ? o.last_date : date;
       cities.set(k, o);
@@ -695,7 +790,7 @@ function globeData(acc, v, ix, today) {
     // only routes actually recorded on a trip — never inferred between unrelated trips
     for (const s of t.segments) if (s.from_lat != null && s.to_lat != null) routes.push({ kind: s.kind, trip_slug: t.slug, from: { name: s.from_name, code: s.from_code, lat: hideC ? round1(s.from_lat) : s.from_lat, lng: hideC ? round1(s.from_lng) : s.from_lng }, to: { name: s.to_name, code: s.to_code, lat: hideC ? round1(s.to_lat) : s.to_lat, lng: hideC ? round1(s.to_lng) : s.to_lng }, date: hideD ? null : s.depart_date, distance_km: Math.round(haversineKm(s.from_lat, s.from_lng, s.to_lat, s.to_lng)), planned: !done });
   }
-  for (const c of cities.values()) { c.cover = (c.trips.find(t => t.cover) || {}).cover || null; }
+  for (const c of cities.values()) { c.cover = (c.trips.find(t => t.cover) || {}).cover || null; if (!c.hide_coords) delete c.hide_coords; }
   return { visited_countries: [...countries.values()], cities: [...cities.values()], routes, wishlist: acc.wishlist.filter(w => w.lat != null || w.country_code).map(w => wishOut(w, v)), wishlist_countries: [...new Set(acc.wishlist.map(w => w.country_code).filter(Boolean))].filter(c => !countries.has(c)) };
 }
 
@@ -1186,6 +1281,7 @@ async function routeAdmin(request, env, url, p) {
     await A.prepare("UPDATE atlas_wishlist SET trip_id=?, status='planning', updated_at=? WHERE id=?").bind(id, nowIso(), w.id).run();
     return ok({ id, slug: (await A.prepare('SELECT slug FROM atlas_trips WHERE id=?').bind(id).first()).slug }, 201);
   }
+  if (p.startsWith('/api/admin/atlas/places')) { const r = await routePlaces(request, env, url, p, v, A); if (r) return r; }
   if (p === '/api/admin/atlas/share-links') {
     if (M === 'GET') return ok({ items: (await A.prepare('SELECT id, target_type, target_id, label, created_at, expires_at, revoked_at FROM atlas_share_links WHERE owner_id=? ORDER BY created_at DESC').bind(v.ownerId).all()).results || [] });
     if (M === 'POST') {
