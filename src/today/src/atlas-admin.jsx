@@ -2,7 +2,8 @@
 // Phase 1: overview, trip wizard (6 steps, draft save at every step), memories, media upload with
 // in-browser derivatives (display/thumb re-encoded to WebP/JPEG, which drops EXIF/GPS), wishlist,
 // share links, settings, export/import, trash. All rules (privacy, ownership, validation) live on the server.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+const PostcardTab = lazy(() => import('./atlas-postcard.jsx'));
 import { api, Page, fa, todayIso } from './life-core';
 import { JalaliDateInput, jLabel } from './jdate';
 import { ATLAS_COUNTRIES } from '../../../cloudflare/lib/atlas-countries.js';
@@ -574,7 +575,7 @@ function TrashTab({ reload }) {
   </>;
 }
 
-const TABS = [['overview', 'نمای کلی'], ['trips', 'سفرها'], ['memories', 'خاطره‌ها'], ['wishlist', 'آرزوها'], ['settings', 'تنظیمات'], ['trash', 'سطل بازیافت']];
+const TABS = [['overview', 'نمای کلی'], ['trips', 'سفرها'], ['memories', 'خاطره‌ها'], ['wishlist', 'آرزوها'], ['postcards', 'کارت‌پستال'], ['settings', 'تنظیمات'], ['trash', 'سطل بازیافت']];
 export function AtlasAdminPage({ Nav }) {
   const params = new URLSearchParams(location.search);
   const [tab, setTabState] = useState(TABS.some(t => t[0] === params.get('tab')) ? params.get('tab') : 'overview');
@@ -592,6 +593,7 @@ export function AtlasAdminPage({ Nav }) {
       {tab === 'trips' ? <TripsTab openId={tripOpen} setOpenId={id => { setTripOpen(id); if (!id) loadOverview(); }} /> : null}
       {tab === 'memories' ? <MemoriesTab startNew={newMem} clearStart={() => setNewMem(false)} /> : null}
       {tab === 'wishlist' ? <WishlistTab startNew={newWish} clearStart={() => setNewWish(false)} /> : null}
+      {tab === 'postcards' ? <Suspense fallback={<p className="lf-empty">در حال آماده‌سازی…</p>}><PostcardTab /></Suspense> : null}
       {tab === 'settings' ? <SettingsTab reload={loadOverview} /> : null}
       {tab === 'trash' ? <TrashTab reload={loadOverview} /> : null}
     </div>
