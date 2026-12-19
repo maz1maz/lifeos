@@ -1,7 +1,7 @@
 // My Atlas — public site. Separate bundle from LifeOS (vite.atlas.config.mjs); every /atlas… path serves this shell.
 import { StrictMode, Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Earth, Sun, Moon, Languages, Compass, Images, CalendarRange, History, ArrowUpLeft, ArrowUpRight, Heart, Sparkles, Plane, MapPin, Settings, BookOpen, BarChart3, Star } from 'lucide-react';
+import { Earth, Sun, Moon, Languages, Compass, Images, CalendarRange, History, ArrowUpLeft, ArrowUpRight, Heart, Sparkles, Plane, MapPin, Settings, BookOpen, BarChart3, Star, Clapperboard } from 'lucide-react';
 import { I18n, makeI18n, readLang, useI18n } from './i18n.js';
 import { useApi, useLocation, navigate, SHARE, getJson } from './api.js';
 import { A, Loader, CountUp, Reveal, Polaroid, BoardingPass, ProgressRing, Empty, ErrorState, Sheet, Flag, Markdown } from './ui.jsx';
@@ -96,6 +96,7 @@ function Landing() {
           <div className="at-hero-cta">
             <A className="at-btn primary" href="/atlas/globe"><Compass size={17} aria-hidden="true" />{t('explore_world')}</A>
             <button type="button" className="at-btn" onClick={() => setBack(true)}><History size={17} aria-hidden="true" />{t('take_me_back')}</button>
+            {s.trips > 0 && <A className="at-btn ghost" href="/atlas/globe?replay=all"><Clapperboard size={17} aria-hidden="true" />{t('e_replay')}</A>}
             {s.trips > 0 && <A className="at-btn ghost" href="/atlas/passport"><BookOpen size={17} aria-hidden="true" />{t('view_passport')}</A>}
             {owner && <a className="at-btn ghost" href="/?page=atlas-admin"><Settings size={16} aria-hidden="true" />{t('owner_panel')}</a>}
           </div>
