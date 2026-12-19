@@ -3,13 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "start": "wrangler d1 execute pdmaz-db --local --file cloudflare/kv-local.sql && wrangler dev --local --port 3000",
+    "start": "wrangler d1 execute pdmaz-db --local --file cloudflare/kv-local.sql && wrangler d1 migrations apply pdmaz-db --local && wrangler dev --local --port 3000",
     "dev:today": "vite --config vite.today.config.mjs",
-    "build:today": "vite build --config vite.today.config.mjs && node scripts/prune-stale-bundles.js",
-    "test": "node test/smoke.js && node test/worker-smoke.js && node test/task-reminder-smoke.js && node test/verify-script-smoke.js && node test/ui-smoke.js && node test/statement-finance-smoke.js && node test/render-smoke.js && node test/sidebar-audit-accept.cjs && node test/sidebar-continuation-accept.cjs",
+    "build:today": "vite build --config vite.today.config.mjs && node scripts/prune-stale-bundles.js && npm run build:atlas",
+    "build:atlas": "vite build --config vite.atlas.config.mjs",
+    "dev:atlas": "vite --config vite.atlas.config.mjs",
+    "test": "node test/smoke.js && node test/worker-smoke.js && node test/atlas-smoke.js && node test/task-reminder-smoke.js && node test/verify-script-smoke.js && node test/ui-smoke.js && node test/statement-finance-smoke.js && node test/render-smoke.js && node test/sidebar-audit-accept.cjs && node test/sidebar-continuation-accept.cjs",
     "deploy": "npm run build:today && wrangler deploy",
     "preview": "npm run build:today && wrangler dev",
-    "build:studio": "vite build --config vite.studio.config.mjs && node scripts/prune-studio-assets.js"
+    "build:studio": "vite build --config vite.studio.config.mjs && node scripts/prune-studio-assets.js",
+    "atlas:migrate": "wrangler d1 migrations apply pdmaz-db --local"
   },
   "description": "Personal life dashboard MVP",
   "dependencies": {
@@ -19,10 +22,18 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@mapbox/mapbox-gl-rtl-text": "^1.0.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "country-flag-icons": "^1.6.20",
+    "globe.gl": "^2.46.2",
+    "maplibre-gl": "^6.22.0",
+    "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "three": "^0.187.0",
+    "topojson-client": "^3.1.0",
     "vite": "^7.1.0",
+    "world-atlas": "^2.0.2",
     "wrangler": "^4.135.0"
   },
   "allowScripts": {

@@ -7,6 +7,7 @@
 //    Worker migrates into its v2 shards (same path a pre-v2 production database takes).
 // Static files come from public/ (SPA fallback to index.html), like the wrangler `assets` binding.
 //
+// Atlas tables live in SQLite at DB_PATH + '.atlas.sqlite' (test/atlas-fakes.js); atlas media in memory.
 // Usage: PORT=3000 DB_PATH=/tmp/db.json node test/worker-host.js   — env vars are passed to the Worker as `env`.
 // TLS_CERT=cert.pem TLS_KEY=key.pem serves https instead (the sid cookie is `Secure`, so a browser or scanner
 // on plain http never sends it back).
@@ -18,7 +19,7 @@ const { makeKvD1 } = require('./d1-kv-fake');
 
 const ROOT = path.join(__dirname, '..');
 const PUBLIC = path.join(ROOT, 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm' };
 
 // cloudflare/worker.js + lib/ (with makeHelpers, so the host can read the full state for DB_PATH)
 const loadWorker = () => require('./load-worker').loadWorkerModule();
@@ -41,7 +42,9 @@ async function main() {
   const mod = await loadWorker();
   const worker = mod.default;
   const store = new Map();
-  const env = { ...process.env, DB: makeKvD1(store), ASSETS: assets() };
+  // My Atlas: real SQLite for the atlas_* tables (next to DB_PATH, or in memory) + an in-memory R2 bucket
+  const { makeSqliteD1, makeR2 } = require('./atlas-fakes');
+  const env = { ...process.env, DB: makeKvD1(store), ATLAS_DB: makeSqliteD1(DB_PATH ? DB_PATH + '.atlas.sqlite' : ':memory:'), ATLAS_MEDIA: makeR2(), ASSETS: assets() };
   let mirrored = null; // the DB_PATH text this host wrote last
 
   const syncIn = () => {

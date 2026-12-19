@@ -3,10 +3,10 @@
    - pages: network-first, fall back to the cached shell (the app routes by ?page=…)
    - GET /api/*: network-first, fall back to the last good response (so data is readable offline)
    Nothing is ever written offline; mutations fail with a clear message. */
-const VERSION = 'lifeos-v41'; // v41: new gold logo + icons
+const VERSION = 'lifeos-v42'; // v42: atlas responses/media never cached
 const SHELL = VERSION + '-shell', DATA = VERSION + '-data';
 const PRECACHE = ['/', '/manifest.webmanifest', '/assets/img/icon-192.png', '/assets/img/icon-512.png', '/assets/img/logo.png', '/assets/fonts/vazirmatn-arabic.woff2', '/assets/fonts/vazirmatn-latin.woff2'];
-const NO_CACHE_API = /^\/api\/(auth|telegram|backup|export|google|spotify|youtube|ai\/)/;
+const NO_CACHE_API = /^\/api\/(auth|telegram|backup|export|google|spotify|youtube|ai\/|atlas|admin\/atlas)/;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => Promise.all(PRECACHE.map(u => c.add(new Request(u, { credentials: 'same-origin' })).catch(() => null)))).then(() => self.skipWaiting()));
@@ -18,6 +18,8 @@ const okToCache = r => r && r.ok && !r.redirected && r.type === 'basic';
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // My Atlas: private trips/media must never land in this cache; the public app has its own shell
+  if (url.pathname.startsWith('/atlas')) return;
   if (url.pathname.startsWith('/api/')) {
     if (NO_CACHE_API.test(url.pathname)) return;
     e.respondWith(fetch(req).then(r => { if (okToCache(r)) { const c = r.clone(); caches.open(DATA).then(x => x.put(req, c)); } return r; }).catch(() =>

@@ -32,6 +32,8 @@
 | `/?page=reading` اخبار | `reading.jsx` (تگ خودکار `autoTag`، خوانندهٔ درون‌برنامه `Reader`، پایش زنده) | news(+sources با کشف فید/تیتر صفحه/rss2json، sync، :id/read، :id/summarize، :id/translate)، news/live-monitor(+translate) از `cloudflare/lib/live-monitor.js` |
 | `/?page=bookmarks` لینک‌ها (تب یادداشت‌ها) | `BookmarksPage` در `reading.jsx` | bookmarks |
 | دستیار (همهٔ صفحه‌ها) | `assistant.jsx` (lazy، دکمهٔ شناور فقط وقتی aiConfigured) | ai/chat با `page` → `pageContext` در api.js |
+| `/?page=atlas-admin` اطلس سفرهای من (فقط مدیر؛ `/admin/atlas` هم ریدایرکت می‌شود) | `atlas-admin.jsx` + `atlas-admin.css` (lazy) — بک‌اند `cloudflare/lib/atlas.js`، جزئیات: `docs/ATLAS.md` | atlas/*, admin/atlas/*, `/atlas-media/:id/:variant` |
+| `/atlas`, `/atlas/globe\|map\|gallery\|timeline`, `/atlas/trip/:slug`, `/atlas/memory/:id` — سایت عمومی اطلس (بدون لاگین) | باندل جدا `src/atlas/` → `public/atlas-app/` (`vite.atlas.config.mjs`) | atlas/*, `/atlas-media/*` |
 | `/?page=admin` | `admin.jsx` (lazy) + `msgbar.jsx` (نوار پیام مدیر) | admin/overview, admin/users/:id/{logout,disable,locks}, admin/message |
 | `/?page=settings` | `SettingsReact` در main.jsx | me, integrations, google-calendar/sync, telegram/link-code, security/pin, backup/telegram (فقط Worker) |
 | `/design/login-page.html` | صفحهٔ ورود مستقل (HTML بزرگ) | auth/login, auth/signup, auth/google, auth/forgot + auth/reset (کد ۶ رقمی به تلگرام) |
