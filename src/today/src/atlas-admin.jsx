@@ -36,6 +36,55 @@ function Coords({ lat, lng, onChange }) {
     <input inputMode="decimal" placeholder="lng" aria-label="طول جغرافیایی" value={lng ?? ''} onChange={e => onChange({ lat, lng: e.target.value === '' ? null : e.target.value })} />
   </div>;
 }
+// city search: Open-Meteo geocoding (already allowed in connect-src); fills country, coords, timezone
+const GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
+const geoCache = new Map();
+const KNOWN = new Set(COUNTRIES.map(c => c.code));
+const r6 = v => Math.round(Number(v) * 1e6) / 1e6;
+export async function geoSearch(q) {
+  const k = q.trim().toLowerCase();
+  if (geoCache.has(k)) return geoCache.get(k);
+  const r = await fetch(`${GEO_URL}?name=${encodeURIComponent(q.trim())}&count=8&language=fa&format=json`, { credentials: 'omit' });
+  if (!r.ok) throw new Error('geo');
+  const out = ((await r.json()).results || []).filter(x => x.country_code && KNOWN.has(String(x.country_code).toUpperCase())).map(x => ({ id: x.id, name: x.name, admin: x.admin1 && x.admin1 !== x.name ? x.admin1 : '', country_code: String(x.country_code).toUpperCase(), country: x.country || countryFa(String(x.country_code).toUpperCase()), lat: r6(x.latitude), lng: r6(x.longitude), timezone: x.timezone || null }));
+  if (geoCache.size > 200) geoCache.clear();
+  geoCache.set(k, out);
+  return out;
+}
+let psSeq = 0;
+function PlaceSearch({ label, value, place, onPick, onText, placeholder, wide = true }) {
+  const [q, setQ] = useState(value || ''), [items, setItems] = useState([]), [open, setOpen] = useState(false), [act, setAct] = useState(0), [state, setState] = useState('');
+  const id = useMemo(() => 'at-ps' + (++psSeq), []), timer = useRef(0), seq = useRef(0);
+  useEffect(() => { setQ(value || ''); }, [value]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const search = text => {
+    setQ(text); onText && onText(text); clearTimeout(timer.current);
+    if (text.trim().length < 2) { seq.current++; setItems([]); setOpen(false); setState(''); return; }
+    setState('busy'); const n = ++seq.current;
+    timer.current = setTimeout(() => geoSearch(text).then(r => { if (n !== seq.current) return; setItems(r); setAct(0); setOpen(!!r.length); setState(r.length ? '' : 'none'); }).catch(() => { if (n === seq.current) { setState('err'); setOpen(false); } }), 300);
+  };
+  const pick = p => { seq.current++; setOpen(false); setItems([]); setQ(p.name); setState(''); onPick(p); };
+  const key = e => {
+    if (!open || !items.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setAct(a => (a + 1) % items.length); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setAct(a => (a - 1 + items.length) % items.length); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(items[act]); }
+    else if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
+  };
+  const found = place && place.lat != null && place.lat !== '';
+  const note = state === 'busy' ? 'در حال جست‌وجو…' : state === 'none' ? 'پیدا نشد؛ املای دیگری (فارسی یا انگلیسی) را امتحان کن.' : state === 'err' ? 'جست‌وجو در دسترس نیست؛ از «جزئیات بیشتر» دستی وارد کن.' : found ? `${place.country_code ? flag(place.country_code) + ' ' + countryFa(place.country_code) + ' · ' : ''}روی نقشه ثبت شد ✓` : 'نام شهر را بنویس و از فهرست انتخاب کن.';
+  return <div className={`at-field at-place ${wide ? 'wide' : ''}`}>
+    <span id={id + '-l'}>{label}</span>
+    <div className="at-place-box">
+      <input role="combobox" aria-expanded={open} aria-controls={id} aria-autocomplete="list" aria-labelledby={id + '-l'} aria-activedescendant={open ? `${id}-${act}` : undefined} value={q} placeholder={placeholder || 'شهر را بنویس…'} onChange={e => search(e.target.value)} onKeyDown={key} onFocus={() => items.length && setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} dir="auto" autoComplete="off" />
+      {open ? <ul id={id} role="listbox" className="at-place-list">{items.map((p, i) => <li key={p.id || i} id={`${id}-${i}`} role="option" aria-selected={i === act} className={i === act ? 'on' : ''} onMouseDown={e => { e.preventDefault(); pick(p); }} onMouseEnter={() => setAct(i)}>
+        <span className="at-place-flag" aria-hidden="true">{flag(p.country_code)}</span><b dir="auto">{p.name}</b><small dir="auto">{[p.admin, p.country].filter(Boolean).join('، ')}</small>
+      </li>)}</ul> : null}
+    </div>
+    <small className={`at-place-note ${found && !state ? 'ok' : state === 'err' || state === 'none' ? 'bad' : ''}`} role="status">{note}</small>
+  </div>;
+}
+function More({ label = 'جزئیات بیشتر (اختیاری)', children }) { return <details className="at-more"><summary>{label}</summary><div className="at-more-body">{children}</div></details>; }
 function Toggle({ on, onChange, label, hint }) { return <label className="at-toggle"><input type="checkbox" checked={!!on} onChange={e => onChange(e.target.checked)} /><span className="at-switch" aria-hidden="true" /><b>{label}</b>{hint ? <small>{hint}</small> : null}</label>; }
 function Chip({ children, tone }) { return <span className={`at-chip ${tone || ''}`}>{children}</span>; }
 function VisChip({ t }) { return t.is_draft ? <Chip tone="muted">پیش‌نویس</Chip> : <Chip tone={t.visibility === 'public' ? 'good' : t.visibility === 'unlisted' ? 'warn' : ''}>{VIS_FA[t.visibility]}</Chip>; }
@@ -142,6 +191,8 @@ function toPayload(t) {
 }
 
 function TripWizard({ initialId, onClose }) {
+  const [home, setHome] = useState(null);
+  useEffect(() => { api('/api/admin/atlas/settings').then(r => setHome(r.settings)).catch(() => {}); }, []);
   const [t, setT] = useState(null), [step, setStep] = useState(0), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [media, setMedia] = useState([]), [preview, setPreview] = useState(null);
   const set = o => setT(x => ({ ...x, ...o }));
   const load = async id => { const r = await api('/api/atlas/trips/' + id); setT(fromServer(r.trip)); setMedia(r.media || []); };
@@ -159,6 +210,18 @@ function TripWizard({ initialId, onClose }) {
   };
   const dest = (i, o) => set({ destinations: t.destinations.map((d, j) => (j === i ? { ...d, ...o } : d)) });
   const seg = (i, o) => set({ segments: t.segments.map((s, j) => (j === i ? { ...s, ...o } : s)) });
+  const pickDest = (i, p) => set({
+    destinations: t.destinations.map((d, j) => (j === i ? { ...d, country_code: p.country_code, city: p.name, lat: p.lat, lng: p.lng, timezone: p.timezone || d.timezone } : d)),
+    ...(i === 0 && p.timezone ? { timezone: p.timezone } : {}),
+    ...(i === 0 && !t.title.trim() ? { title: 'سفر به ' + p.name } : {}),
+  });
+  const addSegs = round => {
+    const h = home && home.home_lat != null ? { name: home.home_city || countryFa(home.home_country) || 'خانه', lat: home.home_lat, lng: home.home_lng } : null;
+    const d = t.destinations.find(x => x.lat != null && x.lat !== '') || {};
+    const go = { kind: 'flight', from_name: h ? h.name : '', from_lat: h ? h.lat : null, from_lng: h ? h.lng : null, to_name: d.city || '', to_lat: d.lat ?? null, to_lng: d.lng ?? null, depart_date: t.start_date || null };
+    const back = { kind: 'flight', from_name: go.to_name, from_lat: go.to_lat, from_lng: go.to_lng, to_name: go.from_name, to_lat: go.from_lat, to_lng: go.from_lng, depart_date: t.end_date || null };
+    set({ segments: [...t.segments, go, ...(round ? [back] : [])] });
+  };
   const days = daysBetween(t.start_date, t.end_date);
   const publish = t.is_draft ? 'draft' : t.visibility;
   const showPreview = async () => {
@@ -175,43 +238,50 @@ function TripWizard({ initialId, onClose }) {
     {msg ? <p className={`at-msg ${/✓/.test(msg) ? 'ok' : 'bad'}`} role="status">{msg}</p> : null}
     <div className="at-step">
       {step === 0 ? <>
-        <Field label="عنوان سفر *" wide><input value={t.title} onChange={e => set({ title: e.target.value })} placeholder="مثلاً: بهار در پاریس" dir="auto" /></Field>
-        <Field label="زیرعنوان" wide><input value={t.subtitle || ''} onChange={e => set({ subtitle: e.target.value })} dir="auto" /></Field>
+        <h3 className="at-sub">کجا رفتی؟</h3>
+        {t.destinations.map((d, i) => <div className="at-dest" key={i}>
+          <PlaceSearch label={t.destinations.length > 1 ? `مقصد ${fa(i + 1)}` : 'شهر مقصد'} value={d.city} place={d} placeholder="مثلاً: پاریس، استانبول، دبی…" onText={x => dest(i, { city: x, lat: null, lng: null })} onPick={p => pickDest(i, p)} />
+          {t.destinations.length > 1 ? <button type="button" className="lf-link del" onClick={() => set({ destinations: t.destinations.filter((_, j) => j !== i) })}>حذف</button> : null}
+          <More label="کشور و مختصات دستی">
+            <Field label="کشور"><CountrySelect value={d.country_code} onChange={c => { const r = COUNTRIES.find(x => x.code === c); dest(i, { country_code: c, ...(d.lat == null && r ? { lat: r.lat, lng: r.lng } : {}) }); }} /></Field>
+            <Field label="مختصات" hint=" (درجهٔ اعشاری)"><Coords lat={d.lat} lng={d.lng} onChange={c => dest(i, c)} /></Field>
+          </More>
+        </div>)}
+        <button type="button" className="lf-btn ghost" onClick={() => set({ destinations: [...t.destinations, { country_code: null, city: '', lat: null, lng: null }] })}>＋ شهر دیگر در همین سفر</button>
+        <Field label="عنوان سفر *" wide><input value={t.title} onChange={e => set({ title: e.target.value })} placeholder="خودکار از مقصد پر می‌شود؛ می‌توانی عوضش کنی" dir="auto" /></Field>
         <Field label="نوع سفر"><select value={t.travel_type} onChange={e => set({ travel_type: e.target.value })}>{Object.entries(TYPE_FA).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
         <Field label="وضعیت"><select value={t.status} onChange={e => set({ status: e.target.value })}>{Object.entries(STATUS_FA).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-        <h3 className="at-sub">مقصدها</h3>
-        {t.destinations.map((d, i) => <div className="at-line" key={i}>
-          <Field label={`مقصد ${fa(i + 1)}`}><CountrySelect value={d.country_code} onChange={c => { const r = COUNTRIES.find(x => x.code === c); dest(i, { country_code: c, ...(d.lat == null && r ? { lat: r.lat, lng: r.lng } : {}) }); }} /></Field>
-          <Field label="شهر"><input value={d.city || ''} onChange={e => dest(i, { city: e.target.value })} dir="auto" /></Field>
-          <Field label="مختصات" hint=" (درجهٔ اعشاری)"><Coords lat={d.lat} lng={d.lng} onChange={c => dest(i, c)} /></Field>
-          {t.destinations.length > 1 ? <button type="button" className="lf-link del" onClick={() => set({ destinations: t.destinations.filter((_, j) => j !== i) })}>حذف</button> : null}
-        </div>)}
-        <button type="button" className="lf-btn ghost" onClick={() => set({ destinations: [...t.destinations, { country_code: null, city: '', lat: null, lng: null }] })}>＋ مقصد دیگر</button>
-        <p className="at-hint">انتخاب کشور، مرکز آن را پیشنهاد می‌کند؛ مختصات دقیق شهر را وارد کن (انتخاب روی نقشه در فاز بعد).</p>
+        <More label="زیرعنوان (اختیاری)"><Field label="زیرعنوان" wide><input value={t.subtitle || ''} onChange={e => set({ subtitle: e.target.value })} dir="auto" /></Field></More>
       </> : null}
       {step === 1 ? <>
         <Field label="تاریخ رفت"><JalaliDateInput value={t.start_date || ''} onChange={v => set({ start_date: v || null })} /></Field>
         <Field label="تاریخ برگشت"><JalaliDateInput value={t.end_date || ''} min={t.start_date || undefined} onChange={v => set({ end_date: v || null })} /></Field>
-        <Field label="منطقهٔ زمانی مقصد"><input list="at-tz" value={t.timezone || ''} onChange={e => set({ timezone: e.target.value })} dir="ltr" /><datalist id="at-tz">{TZS.map(z => <option key={z} value={z} />)}</datalist></Field>
+        <More label={`منطقهٔ زمانی: ${t.timezone || '—'} (خودکار از مقصد)`}><Field label="منطقهٔ زمانی مقصد"><input list="at-tz" value={t.timezone || ''} onChange={e => set({ timezone: e.target.value })} dir="ltr" /><datalist id="at-tz">{TZS.map(z => <option key={z} value={z} />)}</datalist></Field></More>
         <div className="at-calc">{days ? <><b>{fa(days)}</b> روز · <b>{fa(days - 1)}</b> شب</> : 'مدت سفر بعد از انتخاب هر دو تاریخ حساب می‌شود.'}</div>
       </> : null}
       {step === 2 ? <>
+        {!t.segments.length ? <p className="at-hint">چطور رفتی؟ یک دکمه بزن؛ مبدأ از «شهر خانه» و مقصد از گام اول خودکار پر می‌شود.</p> : null}
         {t.segments.map((s, i) => <fieldset className="at-seg" key={i}>
           <legend>{SEG_FA[s.kind] || 'بخش'} {fa(i + 1)}</legend>
           <Field label="نوع"><select value={s.kind} onChange={e => seg(i, { kind: e.target.value })}>{Object.entries(SEG_FA).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-          <Field label="شرکت / خط"><input value={s.carrier || ''} onChange={e => seg(i, { carrier: e.target.value })} dir="auto" /></Field>
-          <Field label="از"><input value={s.from_name || ''} onChange={e => seg(i, { from_name: e.target.value })} dir="auto" placeholder="فرودگاه امام" /></Field>
-          <Field label="کد فرودگاه مبدأ"><input value={s.from_code || ''} maxLength={4} onChange={e => seg(i, { from_code: e.target.value.toUpperCase() })} dir="ltr" placeholder="IKA" /></Field>
-          <Field label="مختصات مبدأ"><Coords lat={s.from_lat} lng={s.from_lng} onChange={c => seg(i, { from_lat: c.lat, from_lng: c.lng })} /></Field>
-          <Field label="به"><input value={s.to_name || ''} onChange={e => seg(i, { to_name: e.target.value })} dir="auto" /></Field>
-          <Field label="کد فرودگاه مقصد"><input value={s.to_code || ''} maxLength={4} onChange={e => seg(i, { to_code: e.target.value.toUpperCase() })} dir="ltr" placeholder="CDG" /></Field>
-          <Field label="مختصات مقصد"><Coords lat={s.to_lat} lng={s.to_lng} onChange={c => seg(i, { to_lat: c.lat, to_lng: c.lng })} /></Field>
           <Field label="تاریخ حرکت"><JalaliDateInput value={s.depart_date || ''} onChange={v => seg(i, { depart_date: v || null })} /></Field>
-          <Field label="شمارهٔ پرواز" hint=" — همیشه خصوصی"><input value={s.flight_number || ''} onChange={e => seg(i, { flight_number: e.target.value })} dir="ltr" /></Field>
-          <Field label="کد رزرو" hint=" — همیشه خصوصی"><input value={s.booking_ref || ''} onChange={e => seg(i, { booking_ref: e.target.value })} dir="ltr" /></Field>
+          <PlaceSearch wide={false} label="از" value={s.from_name} place={{ lat: s.from_lat }} placeholder="تهران" onText={x => seg(i, { from_name: x, from_lat: null, from_lng: null })} onPick={p => seg(i, { from_name: p.name, from_lat: p.lat, from_lng: p.lng })} />
+          <PlaceSearch wide={false} label="به" value={s.to_name} place={{ lat: s.to_lat }} placeholder="پاریس" onText={x => seg(i, { to_name: x, to_lat: null, to_lng: null })} onPick={p => seg(i, { to_name: p.name, to_lat: p.lat, to_lng: p.lng })} />
+          <More label="جزئیات بیشتر: شرکت، کد فرودگاه، شمارهٔ پرواز (اختیاری)">
+            <Field label="شرکت / خط"><input value={s.carrier || ''} onChange={e => seg(i, { carrier: e.target.value })} dir="auto" /></Field>
+            <Field label="شمارهٔ پرواز" hint=" — همیشه خصوصی"><input value={s.flight_number || ''} onChange={e => seg(i, { flight_number: e.target.value })} dir="ltr" /></Field>
+            <Field label="کد فرودگاه مبدأ"><input value={s.from_code || ''} maxLength={4} onChange={e => seg(i, { from_code: e.target.value.toUpperCase() })} dir="ltr" placeholder="IKA" /></Field>
+            <Field label="کد فرودگاه مقصد"><input value={s.to_code || ''} maxLength={4} onChange={e => seg(i, { to_code: e.target.value.toUpperCase() })} dir="ltr" placeholder="CDG" /></Field>
+            <Field label="کد رزرو" hint=" — همیشه خصوصی"><input value={s.booking_ref || ''} onChange={e => seg(i, { booking_ref: e.target.value })} dir="ltr" /></Field>
+            <Field label="مختصات مبدأ"><Coords lat={s.from_lat} lng={s.from_lng} onChange={c => seg(i, { from_lat: c.lat, from_lng: c.lng })} /></Field>
+            <Field label="مختصات مقصد"><Coords lat={s.to_lat} lng={s.to_lng} onChange={c => seg(i, { to_lat: c.lat, to_lng: c.lng })} /></Field>
+          </More>
           <button type="button" className="lf-link del" onClick={() => set({ segments: t.segments.filter((_, j) => j !== i) })}>حذف این بخش</button>
         </fieldset>)}
-        <button type="button" className="lf-btn ghost" onClick={() => set({ segments: [...t.segments, { kind: 'flight' }] })}>＋ بخش جابه‌جایی</button>
+        <div className="at-row at-seg-add">
+          <button type="button" className="lf-btn" onClick={() => addSegs(true)}>＋ رفت‌وبرگشت</button>
+          <button type="button" className="lf-btn ghost" onClick={() => addSegs(false)}>＋ فقط یک مسیر</button>
+        </div>
         <p className="at-hint">مسیر روی کره فقط از همین بخش‌ها کشیده می‌شود؛ مسیری حدس زده نمی‌شود. فاصله‌ها با فرمول هاورساین «تخمینی» هستند.</p>
       </> : null}
       {step === 3 ? <>
@@ -294,12 +364,14 @@ function MemoryEditor({ initial, trips, onClose, onSaved }) {
         <Field label="نوع"><select value={m.kind} onChange={e => set({ kind: e.target.value })}>{Object.entries(KIND_FA).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
         <Field label="حال"><select value={m.mood || ''} onChange={e => set({ mood: e.target.value || null })}><option value="">—</option>{Object.entries(MOOD_FA).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
         <Field label="نام مکان" wide><input value={m.place_name || ''} onChange={e => set({ place_name: e.target.value })} dir="auto" /></Field>
-        <Field label="مختصات"><Coords lat={m.lat} lng={m.lng} onChange={c => set(c)} /></Field>
+        <PlaceSearch label="شهر" value={m.city} place={m} onText={x => set({ city: x })} onPick={p => set({ city: p.name, country_code: p.country_code, ...(m.lat == null || m.lat === '' ? { lat: p.lat, lng: p.lng } : {}), ...(!m.timezone && p.timezone ? { timezone: p.timezone } : {}) })} />
         <div className="at-field"><span>&nbsp;</span><button type="button" className="lf-btn ghost" onClick={locate}>موقعیت فعلی من</button>{geo ? <small className="at-hint">{geo}</small> : null}</div>
-        <Field label="شهر"><input value={m.city || ''} onChange={e => set({ city: e.target.value })} dir="auto" /></Field>
-        <Field label="کشور"><CountrySelect value={m.country_code} onChange={c => set({ country_code: c })} /></Field>
-        <Field label="آب‌وهوا"><input value={m.weather || ''} onChange={e => set({ weather: e.target.value })} dir="auto" /></Field>
-        <Field label="دما (°C)"><input inputMode="decimal" value={m.temperature ?? ''} onChange={e => set({ temperature: e.target.value })} dir="ltr" /></Field>
+        <More label="مختصات، آب‌وهوا و دما (اختیاری)">
+          <Field label="کشور"><CountrySelect value={m.country_code} onChange={c => set({ country_code: c })} /></Field>
+          <Field label="مختصات"><Coords lat={m.lat} lng={m.lng} onChange={c => set(c)} /></Field>
+          <Field label="آب‌وهوا"><input value={m.weather || ''} onChange={e => set({ weather: e.target.value })} dir="auto" /></Field>
+          <Field label="دما (°C)"><input inputMode="decimal" value={m.temperature ?? ''} onChange={e => set({ temperature: e.target.value })} dir="ltr" /></Field>
+        </More>
         <Field label="برچسب‌ها" hint=" (با ویرگول)" wide><input value={(m.tags || []).join('، ')} onChange={e => set({ tags: e.target.value.split(/[,،]/).map(x => x.trim()).filter(Boolean) })} dir="auto" /></Field>
         <Field label="یادداشت خصوصی" wide><textarea rows={2} value={m.private_notes || ''} onChange={e => set({ private_notes: e.target.value })} dir="auto" /></Field>
         <Field label="دسترسی"><select value={m.visibility} onChange={e => set({ visibility: e.target.value })}>{Object.entries(VIS_FA).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
@@ -417,9 +489,11 @@ function WishlistTab({ startNew, clearStart }) {
     {edit ? <div className="lf-drawer-bg" onClick={() => setEdit(null)}><form className="lf-drawer at-drawer" onClick={e => e.stopPropagation()} onSubmit={save}>
       <header><h2>{edit.id ? 'ویرایش آرزو' : 'مقصد آرزو'}</h2><button type="button" onClick={() => setEdit(null)} aria-label="بستن">×</button></header>
       <div className="lf-drawer-body at-grid">
-        <Field label="کشور"><CountrySelect value={edit.country_code} onChange={c => { const r = COUNTRIES.find(x => x.code === c); set({ country_code: c, ...(edit.lat == null && r ? { lat: r.lat, lng: r.lng } : {}) }); }} /></Field>
-        <Field label="شهر"><input value={edit.city || ''} onChange={e => set({ city: e.target.value })} dir="auto" /></Field>
-        <Field label="مختصات"><Coords lat={edit.lat} lng={edit.lng} onChange={c => set(c)} /></Field>
+        <PlaceSearch label="کجا؟" value={edit.city} place={edit} placeholder="شهر آرزو: توکیو، رم…" onText={x => set({ city: x, lat: null, lng: null })} onPick={p => set({ city: p.name, country_code: p.country_code, lat: p.lat, lng: p.lng })} />
+        <More label="کشور و مختصات دستی">
+          <Field label="کشور"><CountrySelect value={edit.country_code} onChange={c => { const r = COUNTRIES.find(x => x.code === c); set({ country_code: c, ...(edit.lat == null && r ? { lat: r.lat, lng: r.lng } : {}) }); }} /></Field>
+          <Field label="مختصات"><Coords lat={edit.lat} lng={edit.lng} onChange={c => set(c)} /></Field>
+        </More>
         <Field label="سال موردنظر"><input inputMode="numeric" value={edit.target_year ?? ''} onChange={e => set({ target_year: e.target.value })} dir="ltr" /></Field>
         <Field label="اولویت"><select value={edit.priority} onChange={e => set({ priority: e.target.value })}><option value="1">بالا</option><option value="2">متوسط</option><option value="3">کم</option></select></Field>
         <Field label="وضعیت"><select value={edit.status} onChange={e => set({ status: e.target.value })}>{Object.entries(STATUS_FA).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
@@ -448,10 +522,12 @@ function SettingsTab({ reload }) {
       <Toggle on={s.public_enabled} onChange={v => set({ public_enabled: v })} label="نمایش سفرهای «عمومی» برای همه" hint="خاموش = هیچ‌چیز بیرون دیده نمی‌شود، حتی سفرهای عمومی" />
     </section>
     <section className="lf-card at-grid"><h2 className="wide">خانه</h2>
-      <Field label="کشور خانه"><CountrySelect value={s.home_country} onChange={c => set({ home_country: c })} /></Field>
-      <Field label="شهر خانه"><input value={s.home_city || ''} onChange={e => set({ home_city: e.target.value })} dir="auto" /></Field>
-      <Field label="مختصات خانه" hint=" — برای «دورترین مقصد»"><Coords lat={s.home_lat} lng={s.home_lng} onChange={c => set({ home_lat: c.lat, home_lng: c.lng })} /></Field>
-      <Field label="منطقهٔ زمانی"><input list="at-tz2" value={s.timezone || ''} onChange={e => set({ timezone: e.target.value })} dir="ltr" /><datalist id="at-tz2">{TZS.map(z => <option key={z} value={z} />)}</datalist></Field>
+      <PlaceSearch label="شهر خانه" value={s.home_city} place={{ country_code: s.home_country, lat: s.home_lat }} placeholder="مثلاً: تهران" onText={x => set({ home_city: x, home_lat: null, home_lng: null })} onPick={p => set({ home_city: p.name, home_country: p.country_code, home_lat: p.lat, home_lng: p.lng, ...(p.timezone ? { timezone: p.timezone } : {}) })} />
+      <More label="کشور، مختصات و منطقهٔ زمانی دستی">
+        <Field label="کشور خانه"><CountrySelect value={s.home_country} onChange={c => set({ home_country: c })} /></Field>
+        <Field label="مختصات خانه" hint=" — برای «دورترین مقصد»"><Coords lat={s.home_lat} lng={s.home_lng} onChange={c => set({ home_lat: c.lat, home_lng: c.lng })} /></Field>
+        <Field label="منطقهٔ زمانی"><input list="at-tz2" value={s.timezone || ''} onChange={e => set({ timezone: e.target.value })} dir="ltr" /><datalist id="at-tz2">{TZS.map(z => <option key={z} value={z} />)}</datalist></Field>
+      </More>
       <p className="at-hint wide">«شب‌های خارج از کشور» و «اولین سفر خارجی» با کشور خانه حساب می‌شوند.</p>
     </section>
     <section className="lf-card at-grid"><h2 className="wide">نقشه</h2>
