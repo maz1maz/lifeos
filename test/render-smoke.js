@@ -18,7 +18,8 @@ const check = (name, ok, detail = '') => { if (ok) { passed++; console.log('  �
     import { renderToString } from 'react-dom/server';
     import { createElement as h } from 'react';
     import { FunOverview, PfTrend } from ${JSON.stringify(path.join(ROOT, 'src/today/src/fun.jsx'))};
-    export { renderToString, h, FunOverview, PfTrend };
+    import { BetFields, betBody } from ${JSON.stringify(path.join(ROOT, 'src/today/src/finance.jsx'))};
+    export { renderToString, h, FunOverview, PfTrend, BetFields, betBody };
   `);
   const out = path.join(dir, 'bundle.cjs');
   await esbuild.build({
@@ -28,7 +29,7 @@ const check = (name, ok, detail = '') => { if (ok) { passed++; console.log('  �
   });
   global.window = global.window || { location: { search: '' }, matchMedia: () => ({ matches: false }) };
   global.localStorage = { getItem: () => null, setItem: () => {} };
-  const { renderToString, h, FunOverview, PfTrend } = require(out);
+  const { renderToString, h, FunOverview, PfTrend, BetFields, betBody } = require(out);
 
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
   const day = n => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
@@ -47,6 +48,19 @@ const check = (name, ok, detail = '') => { if (ok) { passed++; console.log('  �
   { let err = ''; try { renderToString(h(FunOverview, { poker, bet, usdRate: 1000000, monthFrom: day(60), monthTo: day(35), mode: 'all' })); } catch (e) { err = e.message; } check('FunOverview renders for a past month', !err, err); }
   const snaps = [5, 3, 1, 0].map(n => ({ date: day(n), value: 1e9 + n * 1e7, cost: 9e8, est: n > 1 }));
   for (const to of [undefined, day(2)]) { let err = ''; try { renderToString(h(PfTrend, { snaps, to })); } catch (e) { err = e.message; } check(`PfTrend renders${to ? ' (past month)' : ''}`, !err, err); }
+
+  // rial bet form: amounts can be typed in toman; always stored in rial. The dollar form has no unit switch.
+  {
+    const form = o => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
+    const t = betBody(form({ unit: 'toman', date: '2026-12-02', start: '', deposit: '29800000', withdraw: '', balance: '29800000', note: '' }));
+    check('bet form: toman ×10 → rial, an empty «داشتم» is left out', t.deposit === 298000000 && t.balance === 298000000 && t.withdraw === 0 && t.start === undefined, JSON.stringify(t));
+    const r = betBody(form({ unit: 'rial', start: '5', deposit: '0', withdraw: '0', balance: '298000000' })), d = betBody(form({ start: '100', deposit: '', withdraw: '', balance: '120.5' }));
+    check('bet form: rial and dollar amounts are stored as typed', r.balance === 298000000 && r.start === 5 && d.balance === 120.5 && d.start === 100, JSON.stringify([r, d]));
+    const get = global.localStorage.getItem; global.localStorage.getItem = () => 'toman';
+    const irr = renderToString(h(BetFields, { cur: 'IRR', row: { start: 298000000 } })), usd = renderToString(h(BetFields, { cur: 'USD', row: { start: 120 } }));
+    global.localStorage.getItem = get;
+    check('bet form: a stored rial amount is prefilled in toman; no unit switch for dollars', /value="29,800,000"/.test(irr) && /name="unit"/.test(irr) && /value="120"/.test(usd) && !/name="unit"/.test(usd), irr.slice(0, 300));
+  }
 
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`\nRender smoke: ${passed} passed, ${failed} failed`);
