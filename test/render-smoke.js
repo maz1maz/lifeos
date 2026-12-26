@@ -35,10 +35,11 @@ const check = (name, ok, detail = '') => { if (ok) { passed++; console.log('  �
   const poker = [[40, 5e6, 9e6], [20, 6e6, 2e6], [9, 4e6, 12e6], [2, 5e6, 1e6]].map(([n, i, o], k) => ({ id: 'p' + k, date: day(n), buyIn: i, cashOut: o, createdAt: k }));
   const bet = [[30, 100, 160], [5, 160, 90]].map(([n, s, b], k) => ({ id: 'b' + k, date: day(n), start: s, deposit: 0, withdraw: 0, balance: b, result: b - s, usdRate: 1000000 }));
   const monthStart = today.slice(0, 8) + '01';
-  for (const mode of ['all', 'poker', 'bet']) {
-    for (const [label, p, b] of [['poker + bet', poker, bet], ['poker only', poker, []], ['nothing', [], []]]) {
+  const betRial = [[25, 5e7, 8e7, 0, 0], [4, 8e7, 6e7, 1e7, 5e6]].map(([n, s, b, dep, wd], k) => ({ id: 'r' + k, date: day(n), start: s, deposit: dep, withdraw: wd, balance: b, result: b - s - dep + wd, currency: 'IRR' }));
+  for (const mode of ['all', 'poker', 'bet', 'betr']) {
+    for (const [label, p, b, r] of [['poker + both bets', poker, bet, betRial], ['poker + dollar bet', poker, bet, []], ['rial bet only', [], [], betRial], ['poker only', poker, [], []], ['nothing', [], [], []]]) {
       let html = '', err = '';
-      try { html = renderToString(h(FunOverview, { poker: p, bet: b, usdRate: 1000000, monthFrom: monthStart, monthTo: today, mode })); } catch (e) { err = e.stack || e.message; }
+      try { html = renderToString(h(FunOverview, { poker: p, bet: b, betRial: r, usdRate: 1000000, monthFrom: monthStart, monthTo: today, mode })); } catch (e) { err = e.stack || e.message; }
       check(`FunOverview renders · ${mode} · ${label}`, !err && html.length > 50, err.split('\n').slice(0, 3).join(' | '));
     }
   }

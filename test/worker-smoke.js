@@ -1446,6 +1446,38 @@ async function main() {
       JSON.stringify({ rows: w12rowsT, tx: w12tx.length }));
   }
 
+  // [W12b] «بت ریالی»: a second, separate bet ledger (currency IRR); the dollar ledger must not see it, and vice versa
+  console.log('\n[W12b] rial bet ledger (separate from the dollar one)');
+  {
+    const em = `wsmoke_betr_${Date.now()}@example.com`;
+    await call('/api/auth/signup', { method: 'POST', body: { name: 'BR', email: em, password: 'secret123' } });
+    const lg = await call('/api/auth/login', { method: 'POST', body: { email: em, password: 'secret123' } });
+    const cr = String((typeof lg.headers.getSetCookie === 'function' ? lg.headers.getSetCookie()[0] : lg.headers.get('set-cookie')) || '').split(';')[0];
+    const put = async (body) => (await call('/api/bet', { method: 'POST', cookie: cr, body })).d;
+    const usdOf = async () => (await call('/api/bet?month=2026-09', { cookie: cr })).d, irrOf = async () => (await call('/api/bet?month=2026-09&currency=IRR', { cookie: cr })).d;
+    await put({ date: '2026-09-10', start: 100, balance: 120, usdRate: 1000000 });
+    const r0 = await put({ date: '2026-09-10', currency: 'IRR', balance: 50000000 });
+    check('rial ledger: its first day is a baseline and does not take the dollar balance as «داشتم»', r0.day.start === 50000000 && r0.day.result === 0 && r0.day.currency === 'IRR', JSON.stringify(r0.day));
+    const r1 = await put({ date: '2026-09-11', currency: 'IRR', deposit: 10000000, balance: 75000000 });
+    check('rial ledger: next day starts from its own balance; a deposit is not a win (75−50−10 = +15M)', r1.day.start === 50000000 && r1.day.result === 15000000 && r1.suggestedStart === 75000000, JSON.stringify(r1));
+    const [ub, rb] = [await usdOf(), await irrOf()];
+    check('the two ledgers never mix (same date in both, own items / stats / next start)', ub.items.length === 1 && ub.stats.profit === 20 && ub.suggestedStart === 120 && ub.items[0].currency === 'USD' && rb.currency === 'IRR' && rb.items.length === 2 && rb.stats.profit === 15000000 && rb.suggestedStart === 75000000, JSON.stringify([ub, rb]));
+    const pt = (await call(`/api/bet/${r1.day.id}`, { method: 'PATCH', cookie: cr, body: { balance: 40000000 } })).d;
+    check('editing a rial day answers with the rial ledger', pt.day && pt.day.result === -20000000 && pt.stats.days === 2, JSON.stringify(pt));
+    const bun = (await call('/api/bundle?p=' + encodeURIComponent('/api/bet') + '&p=' + encodeURIComponent('/api/bet?currency=IRR'), { cookie: cr })).d;
+    check('bundle keeps ?currency', bun.items[0].body.items.length === 1 && bun.items[1].body.items.length === 2, JSON.stringify(bun).slice(0, 200));
+    // typed text: rial words → rial ledger, دلار → dollar ledger
+    const td = today(), txt = async (text) => (await call('/api/ai/process', { method: 'POST', cookie: cr, body: { text } })).d;
+    await txt('بت موجودی ۵ میلیون تومان'); await txt('بت موجودی ۲ هزار دلار');
+    const [u2, i2] = [(await call('/api/bet', { cookie: cr })).d.items.filter(x => x.date === td), (await call('/api/bet?currency=IRR', { cookie: cr })).d.items.filter(x => x.date === td)];
+    check('text: «… میلیون تومان» goes to the rial ledger, «… دلار» to the dollar one', i2.length === 1 && i2[0].balance === 50000000 && u2.length === 1 && u2[0].balance === 2000, JSON.stringify([u2, i2]));
+    const fs = (await call('/api/fun/status', { cookie: cr })).d;
+    check('month status counts the rial ledger in rial (no rate applied)', fs.betRial === i2[0].result && fs.net === fs.poker + fs.betRial + fs.betUsd * fs.rate, JSON.stringify(fs));
+    await call(`/api/bet/${r1.day.id}`, { method: 'DELETE', cookie: cr });
+    check('deleting a rial day leaves the dollar ledger alone', (await irrOf()).stats.days === 1 && (await usdOf()).stats.days === 1);
+    check('rial bets create no transaction either', (((await call('/api/transactions?from=2026-01-01&to=2027-12-31', { cookie: cr })).d.items) || []).length === 0);
+  }
+
   // [W13] «دلار» روی آرتیفکت دیپلوی‌شده: بدون نماد و بدون قیمت، هر دلار = ۱ دلار
   console.log('\n[W13] portfolio: dollar holding on the deployed artifact (amount only)');
   {

@@ -1,4 +1,4 @@
-// Poker + bet combined: all-time and month totals in rial (bet converted at today's dollar rate),
+// Poker + dollar bet + rial bet combined: all-time and month totals in rial (dollar bet converted at that day's rate),
 // a cumulative P/L line chart and a 6-month net bar chart.
 import { useEffect, useMemo, useState } from 'react';
 import { isoToJ, jToIso, MONTHS } from './jdate';
@@ -34,11 +34,20 @@ export function makeRateOn(hist, rate) {
   return (date, own) => { if (own > 0) return own; let lo = 0, hi = hist.length - 1, best = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (hist[m].date <= date) { best = m; lo = m + 1; } else hi = m - 1; } return best >= 0 ? hist[best].price : hist.length && date < hist[0].date ? hist[0].price : rate || (hist.length ? hist[hist.length - 1].price : 0); };
 }
 
-function CumChart({ days, hasBet, mode = 'all' }) {
+// the two bet ledgers: `bet` = dollar (plotted in rial at each day's rate), `betr` = rial; dep / wd = the day's money moved
+const BET = {
+  bet: { name: 'بت دلاری', dep: 'dep', wd: 'wd', fmt: usdR },
+  betr: { name: 'بت ریالی', dep: 'depR', wd: 'wdR', fmt: bare },
+};
+const NAME = { poker: 'پوکر', bet: BET.bet.name, betr: BET.betr.name };
+// the series drawn in a mode (a bet ledger with nothing in it, or dollars without any rate, is left out of «جمع»)
+const seriesOf = (mode, has) => ['poker', 'bet', 'betr'].filter(k => (mode === 'all' ? k === 'poker' || has[k] : mode === k));
+
+function CumChart({ days, has, mode = 'all' }) {
   const [hi, setHi] = useState(null);
   if (days.length < 2) return <p className="fu-empty">{days.length ? 'برای نمودار حداقل دو روز ثبت لازم است.' : 'در این بازه چیزی ثبت نشده — بازهٔ بزرگ‌تری انتخاب کن.'}</p>;
-  const main = mode === 'poker' ? 'poker' : mode === 'bet' ? 'bet' : 'total';
-  const lines = mode === 'all' ? ['poker', ...(hasBet ? ['bet'] : []), 'total'] : [main];
+  const main = mode === 'all' ? 'total' : mode, series = seriesOf(mode, has), bets = series.filter(k => BET[k]);
+  const lines = mode === 'all' ? [...series, 'total'] : [main];
   const W = 720, H = 230, L = 8, R = 8, T = 16, B = 26;
   const vals = days.flatMap(d => [...lines.map(k => d[k]), 0]);
   let min = Math.min(...vals), max = Math.max(...vals); const pad = (max - min) * 0.08 || 1; min -= pad; max += pad;
@@ -63,18 +72,17 @@ function CumChart({ days, hasBet, mode = 'all' }) {
       {h ? <g><line x1={x(hi)} x2={x(hi)} y1={T} y2={H - B} className="fu-cross" /><circle cx={x(hi)} cy={y(h[main])} r="4" className={`fu-dot ${main}`} /></g> : null}
     </svg>
     {/* ▼ withdrawal / ▲ deposit days on the bet line (HTML, so the stretched SVG does not squash them) — money moved, not won or lost */}
-    {mode !== 'poker' ? days.map((d, i) => d.wd || d.dep ? <span key={'m' + i} className="fu-mks" style={{ left: `${(x(i) / W) * 100}%`, top: `${y(d.bet)}px` }}>
-      {d.wd ? <i className="fu-mk wd" title={`برداشت ${usdR(d.wd)}`}>▼</i> : null}
-      {d.dep ? <i className="fu-mk dep" title={`واریز ${usdR(d.dep)}`}>▲</i> : null}
-    </span> : null) : null}
+    {bets.flatMap(k => { const { dep, wd, fmt } = BET[k]; return days.map((d, i) => d[wd] || d[dep] ? <span key={k + i} className="fu-mks" style={{ left: `${(x(i) / W) * 100}%`, top: `${y(d[k])}px` }}>
+      {d[wd] ? <i className="fu-mk wd" title={`برداشت ${fmt(d[wd])}`}>▼</i> : null}
+      {d[dep] ? <i className="fu-mk dep" title={`واریز ${fmt(d[dep])}`}>▲</i> : null}
+    </span> : null); })}
     <div className="fu-ticks">{ticks.map(i => <span key={i} style={{ left: `${(x(i) / W) * 100}%` }} className={i === 0 ? 'first' : i === days.length - 1 ? 'last' : ''}>{jLbl(days[i].date)}</span>)}</div>
     {h ? <div className="fu-tip" style={{ insetInlineStart: `${Math.min(78, Math.max(2, 100 - (x(hi) / W) * 100 - 10))}%` }}>
       <b>{jLbl(h.date)}</b>
       {mode === 'all' ? <span><i className="total" />جمع {signed(h.total)}</span> : null}
-      {mode !== 'bet' ? <span><i className="poker" />پوکر {signed(h.poker)}</span> : null}
-      {hasBet && mode !== 'poker' ? <span><i className="bet" />بت {signed(h.bet)}</span> : null}
-      {mode !== 'poker' && h.wd ? <span className="fu-tip-wd">▼ برداشت {usdR(h.wd)}</span> : null}
-      {mode !== 'poker' && h.dep ? <span className="fu-tip-dep">▲ واریز {usdR(h.dep)}</span> : null}
+      {series.map(k => <span key={k}><i className={k} />{NAME[k]} {signed(h[k])}</span>)}
+      {bets.map(k => h[BET[k].wd] ? <span key={k + 'w'} className="fu-tip-wd">▼ برداشت {BET[k].fmt(h[BET[k].wd])}</span> : null)}
+      {bets.map(k => h[BET[k].dep] ? <span key={k + 'd'} className="fu-tip-dep">▲ واریز {BET[k].fmt(h[BET[k].dep])}</span> : null)}
     </div> : null}
   </div>;
 }
@@ -121,12 +129,11 @@ function Locations({ poker, title = 'پوکر بر اساس مکان' }) {
   </div>;
 }
 
-function NetBars({ items: all, mode, hasBet }) {
+function NetBars({ items: all, mode, has }) {
   const [hi, setHi] = useState(null);
-  const items = mode === 'poker' ? all.filter(m => m.poker || m.sessions || m.key.length === 7) : mode === 'bet' ? all.filter(m => m.betUsd || m.key.length === 7) : all;
+  const items = mode === 'poker' ? all.filter(m => m.poker || m.sessions || m.key.length === 7) : mode === 'bet' ? all.filter(m => m.betUsd || m.key.length === 7) : mode === 'betr' ? all.filter(m => m.betr || m.key.length === 7) : all;
   if (!items.length) return <p className="fu-empty">در این بازه چیزی ثبت نشده.</p>;
-  const keys = mode === 'poker' ? ['poker'] : mode === 'bet' ? ['bet'] : hasBet ? ['poker', 'bet'] : ['poker'];
-  const val = (m, k) => (k === 'poker' ? m.poker : m.bet), tot = m => (mode === 'poker' ? m.poker : mode === 'bet' ? m.bet : m.net);
+  const keys = seriesOf(mode, has), val = (m, k) => m[k], tot = m => (mode === 'all' ? m.net : m[mode]);
   const max = Math.max(1, ...items.flatMap(m => keys.map(k => Math.abs(val(m, k)))));
   const h = hi != null ? items[hi] : null;
   return <div className="fu-nb" onMouseLeave={() => setHi(null)}>
@@ -139,13 +146,15 @@ function NetBars({ items: all, mode, hasBet }) {
       </div>; })}
     </div>
     {h ? <div className="fu-nb-tip"><b>{h.title || h.label}</b>
-      {mode !== 'bet' ? <span><i className="poker" />پوکر: {signed(h.poker)}{h.sessions ? ` · ${faN(h.sessions)} جلسه` : ''}</span> : null}
-      {mode !== 'poker' && h.betUsd ? <span><i className="bet" />بت: {hasBet ? `${signed(h.bet)} (${usdTxt(h.betUsd)})` : usdTxt(h.betUsd)}</span> : null}
+      {mode === 'all' || mode === 'poker' ? <span><i className="poker" />پوکر: {signed(h.poker)}{h.sessions ? ` · ${faN(h.sessions)} جلسه` : ''}</span> : null}
+      {(mode === 'all' || mode === 'bet') && h.betUsd ? <span><i className="bet" />بت دلاری: {has.bet ? `${signed(h.bet)} (${usdTxt(h.betUsd)})` : usdTxt(h.betUsd)}</span> : null}
+      {(mode === 'all' || mode === 'betr') && h.betr ? <span><i className="betr" />بت ریالی: {signed(h.betr)}</span> : null}
       {mode === 'all' ? <span className="t"><i className="total" />جمع: <b className={h.net > 0 ? 'pos' : h.net < 0 ? 'neg' : ''}>{bare(h.net)}</b></span> : null}
-    </div> : <div className="fu-nb-tip muted">روی هر ستون برو تا جزئیات {mode === 'poker' ? 'پوکر' : mode === 'bet' ? 'بت' : 'پوکر و بت'} آن را ببینی.</div>}
+    </div> : <div className="fu-nb-tip muted">روی هر ستون برو تا جزئیات {NAME[mode] || 'پوکر و بت'} آن را ببینی.</div>}
   </div>;
 }
 
+const CASH_HINT = 'برداشت منهای واریز در این بازه (منفی = بیشتر واریز کرده‌ای)؛ جزو سود و زیان نیست';
 const RANGES = [['m', 'این ماه'], ['m2', 'این ماه و ماه قبل'], ['q', 'این فصل'], ['y', 'امسال'], ['all', 'از ابتدا']];
 const todayTeh = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
 function rangeFrom(r, today) {
@@ -157,7 +166,7 @@ function rangeFrom(r, today) {
   return '0000-00-00';
 }
 
-export function FunOverview({ poker = [], bet = [], usdRate = 0, monthTo, mode: modeProp }) {
+export function FunOverview({ poker = [], bet = [], betRial = [], usdRate = 0, monthTo, mode: modeProp }) {
   // The ranges count back from the month picked at the top of the finance page (not always from today):
   // «این ماه» = that month, «امسال» = its year, and nothing after its last day is included.
   const now = todayTeh(), anchor = monthTo && monthTo < now ? monthTo : now, past = anchor !== now;
@@ -165,7 +174,7 @@ export function FunOverview({ poker = [], bet = [], usdRate = 0, monthTo, mode: 
   const ranges = past ? [['m', mName], ['m2', `${mName} و ${prevName}`], ['q', 'آن فصل'], ['y', `سال ${String(aj.jy).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[d])}`], ['all', `تا آخر ${mName}`]] : RANGES;
   const [range, setRange] = useState(() => { try { return localStorage.getItem('lifeos-fun-range') || 'm2'; } catch { return 'm2'; } });
   const pick = r => { setRange(r); try { localStorage.setItem('lifeos-fun-range', r); } catch {} };
-  // mode (جمع/پوکر/بت) comes from the finance page's top bar when given
+  // mode (جمع/پوکر/بت دلاری/بت ریالی) comes from the finance page's top bar when given
   const [modeLocal, setModeS] = useState(() => { try { return localStorage.getItem('lifeos-fun-mode') || 'all'; } catch { return 'all'; } });
   const mode = modeProp || modeLocal;
   const setMode = m => { setModeS(m); try { localStorage.setItem('lifeos-fun-mode', m); } catch {} };
@@ -175,79 +184,89 @@ export function FunOverview({ poker = [], bet = [], usdRate = 0, monthTo, mode: 
     const rate = Number(usdRate) || 0, hasBet = bet.length > 0 && (rate > 0 || hist.length > 0), today = anchor, from = rangeFrom(range, today);
     const rateOn = makeRateOn(hist, rate);
     const byDate = {};
-    poker.forEach(p => { const d = (byDate[p.date] ||= { poker: 0, bet: 0, betUsd: 0, n: 0 }); d.poker += (Number(p.cashOut) || 0) - (Number(p.buyIn) || 0); d.n = (d.n || 0) + 1; });
-    bet.forEach(b => { const d = (byDate[b.date] ||= { poker: 0, bet: 0, betUsd: 0 }); d.betUsd += Number(b.result) || 0; d.dep = (d.dep || 0) + (Number(b.deposit) || 0); d.wd = (d.wd || 0) + (Number(b.withdraw) || 0); d.bet += (Number(b.result) || 0) * rateOn(b.date, Number(b.usdRate)); });
-    const betRial = list => list.reduce((s, b) => s + (Number(b.result) || 0) * rateOn(b.date, Number(b.usdRate)), 0);
+    poker.forEach(p => { const d = (byDate[p.date] ||= { poker: 0, bet: 0, betUsd: 0, betr: 0, n: 0 }); d.poker += (Number(p.cashOut) || 0) - (Number(p.buyIn) || 0); d.n = (d.n || 0) + 1; });
+    bet.forEach(b => { const d = (byDate[b.date] ||= { poker: 0, bet: 0, betUsd: 0, betr: 0 }); d.betUsd += Number(b.result) || 0; d.dep = (d.dep || 0) + (Number(b.deposit) || 0); d.wd = (d.wd || 0) + (Number(b.withdraw) || 0); d.bet += (Number(b.result) || 0) * rateOn(b.date, Number(b.usdRate)); });
+    betRial.forEach(b => { const d = (byDate[b.date] ||= { poker: 0, bet: 0, betUsd: 0, betr: 0 }); d.betr += Number(b.result) || 0; d.depR = (d.depR || 0) + (Number(b.deposit) || 0); d.wdR = (d.wdR || 0) + (Number(b.withdraw) || 0); });
+    const toRial = list => list.reduce((s, b) => s + (Number(b.result) || 0) * rateOn(b.date, Number(b.usdRate)), 0);
     const dates = Object.keys(byDate).sort(), inR = dates.filter(d => d >= from && d <= today);
-    const net = d => byDate[d].poker + (hasBet ? byDate[d].bet : 0);
+    const net = d => byDate[d].poker + (hasBet ? byDate[d].bet : 0) + byDate[d].betr;
     // running sum inside the chosen range, starting from zero at the range start
-    let cp = 0, cb = 0; const days = inR.map(date => { cp += byDate[date].poker; cb += hasBet ? byDate[date].bet : 0; return { date, poker: cp, bet: cb, total: cp + cb, dep: byDate[date].dep || 0, wd: byDate[date].wd || 0 }; });
-    if (days.length && range !== 'all' && days[0].date > from) days.unshift({ date: from, poker: 0, bet: 0, total: 0, dep: 0, wd: 0 });
-    if (days.length && days[days.length - 1].date < today) days.push({ ...days[days.length - 1], date: today, dep: 0, wd: 0 });
-    const upTo = x => x.date <= today, pokerUp = poker.filter(upTo), betUp = bet.filter(upTo);
+    let cp = 0, cb = 0, cr = 0; const days = inR.map(date => { const x = byDate[date]; cp += x.poker; cb += hasBet ? x.bet : 0; cr += x.betr; return { date, poker: cp, bet: cb, betr: cr, total: cp + cb + cr, dep: x.dep || 0, wd: x.wd || 0, depR: x.depR || 0, wdR: x.wdR || 0 }; });
+    if (days.length && range !== 'all' && days[0].date > from) days.unshift({ date: from, poker: 0, bet: 0, betr: 0, total: 0, dep: 0, wd: 0, depR: 0, wdR: 0 });
+    if (days.length && days[days.length - 1].date < today) days.push({ ...days[days.length - 1], date: today, dep: 0, wd: 0, depR: 0, wdR: 0 });
+    const upTo = x => x.date <= today, pokerUp = poker.filter(upTo), betUp = bet.filter(upTo), betrUp = betRial.filter(upTo), sumOf = (xs, k) => xs.reduce((s, b) => s + (Number(b[k]) || 0), 0);
     const pokerAll = pokerUp.reduce((s, p) => s + p.cashOut - p.buyIn, 0), betUsdAll = betUp.reduce((s, b) => s + (Number(b.result) || 0), 0);
-    const pR = poker.filter(p => p.date >= from && p.date <= today), bR = bet.filter(b => b.date >= from && b.date <= today);
+    const pR = poker.filter(p => p.date >= from && p.date <= today), bR = bet.filter(b => b.date >= from && b.date <= today), rR = betRial.filter(b => b.date >= from && b.date <= today);
+    // rial ledger: P/L from the start and in the range, and the money moved in the range
+    const betrAll = sumOf(betrUp, 'result'), betrR = sumOf(rR, 'result'), wdRialR = sumOf(rR, 'withdraw'), depRialR = sumOf(rR, 'deposit');
     const pokerR = pR.reduce((s, p) => s + p.cashOut - p.buyIn, 0), betUsdR = bR.reduce((s, b) => s + (Number(b.result) || 0), 0);
     // «نقدشده» = withdrawals − deposits in the range: real money that came back from the bet site (not part of P/L)
     const cashUsdR = bR.reduce((s, b) => s + (Number(b.withdraw) || 0) - (Number(b.deposit) || 0), 0), cashRialR = bR.reduce((s, b) => s + ((Number(b.withdraw) || 0) - (Number(b.deposit) || 0)) * rateOn(b.date, Number(b.usdRate)), 0);
     const wdUsdR = bR.reduce((s, b) => s + (Number(b.withdraw) || 0), 0), depUsdR = bR.reduce((s, b) => s + (Number(b.deposit) || 0), 0);
-    // win/loss streaks over every session up to the picked month's end; separately for poker, bet and both
-    const pSeq = pokerUp.map(p => ({ d: p.date, c: p.createdAt || 0, v: p.cashOut - p.buyIn })), bSeq = betUp.map(b => ({ d: b.date, c: 0, v: Number(b.result) || 0 }));
+    // win/loss streaks over every session up to the picked month's end; separately for poker, each bet ledger and all
+    const pSeq = pokerUp.map(p => ({ d: p.date, c: p.createdAt || 0, v: p.cashOut - p.buyIn })), seqOf = xs => xs.map(b => ({ d: b.date, c: 0, v: Number(b.result) || 0 })), bSeq = seqOf(betUp), rSeq = seqOf(betrUp);
     const order = xs => xs.sort((a, b) => a.d.localeCompare(b.d) || a.c - b.c);
-    const st = streaks(order([...pSeq, ...bSeq])), stByMode = { all: st, poker: streaks(order([...pSeq])), bet: streaks(order([...bSeq])) }, rUnits = [...pR.map(p => p.cashOut - p.buyIn), ...bR.map(b => Number(b.result) || 0)];
+    const st = streaks(order([...pSeq, ...bSeq, ...rSeq])), stByMode = { all: st, poker: streaks(order([...pSeq])), bet: streaks(order([...bSeq])), betr: streaks(order([...rSeq])) }, rUnits = [...pR.map(p => p.cashOut - p.buyIn), ...bR.map(b => Number(b.result) || 0), ...rR.map(b => Number(b.result) || 0)];
     // bars: per day for the short ranges, per Jalali month otherwise
     let bars;
-    if (range === 'm' || range === 'm2') bars = inR.map(d => { const j = isoToJ(d), x = byDate[d]; return { key: d, label: faN(j.jd), title: jLbl(d), net: net(d), poker: x.poker, bet: hasBet ? x.bet : 0, betUsd: x.betUsd, sessions: x.n || 0 }; });
+    if (range === 'm' || range === 'm2') bars = inR.map(d => { const j = isoToJ(d), x = byDate[d]; return { key: d, label: faN(j.jd), title: jLbl(d), net: net(d), poker: x.poker, bet: hasBet ? x.bet : 0, betUsd: x.betUsd, betr: x.betr, sessions: x.n || 0 }; });
     else {
       const f = isoToJ(range === 'all' ? (dates[0] || today) : from), t = isoToJ(today), list = [];
-      for (let y = f.jy, m = f.jm; y < t.jy || (y === t.jy && m <= t.jm); m === 12 ? (y++, m = 1) : m++) list.push({ key: `${y}-${String(m).padStart(2, '0')}`, label: MONTHS[m - 1], title: `${MONTHS[m - 1]} ${faN(y)}`, net: 0, poker: 0, bet: 0, betUsd: 0, sessions: 0 });
+      for (let y = f.jy, m = f.jm; y < t.jy || (y === t.jy && m <= t.jm); m === 12 ? (y++, m = 1) : m++) list.push({ key: `${y}-${String(m).padStart(2, '0')}`, label: MONTHS[m - 1], title: `${MONTHS[m - 1]} ${faN(y)}`, net: 0, poker: 0, bet: 0, betUsd: 0, betr: 0, sessions: 0 });
       const ix = Object.fromEntries(list.map((x, i) => [x.key, i]));
-      inR.forEach(d => { const i = ix[jKey(d)], x = byDate[d]; if (i != null) { const r = list[i]; r.net += net(d); r.poker += x.poker; r.bet += hasBet ? x.bet : 0; r.betUsd += x.betUsd; r.sessions += x.n || 0; } });
+      inR.forEach(d => { const i = ix[jKey(d)], x = byDate[d]; if (i != null) { const r = list[i]; r.net += net(d); r.poker += x.poker; r.bet += hasBet ? x.bet : 0; r.betUsd += x.betUsd; r.betr += x.betr; r.sessions += x.n || 0; } });
       bars = list.slice(-24);
     }
-    return { stByMode, days, hasBet, rate, from, pokerAll, betUsdAll, pokerR, betUsdR, totalAll: pokerAll + (hasBet ? betRial(betUp) : 0), totalR: pokerR + (hasBet ? betRial(bR) : 0), betRialAll: betRial(betUp), betRialR: betRial(bR), histOk: hist.length > 0, winsR: rUnits.filter(v => v > 0).length, lossesR: rUnits.filter(v => v < 0).length, countR: rUnits.length, count: poker.length + bet.length, bars, st, pR, cashUsdR, cashRialR, wdUsdR, depUsdR };
-  }, [poker, bet, usdRate, range, hist, anchor]);
+    return { stByMode, days, hasBet, has: { bet: hasBet, betr: betRial.length > 0 }, betrAll, betrR, wdRialR, depRialR, cashIrrR: wdRialR - depRialR, rate, from, pokerAll, betUsdAll, pokerR, betUsdR, totalAll: pokerAll + (hasBet ? toRial(betUp) : 0) + betrAll, totalR: pokerR + (hasBet ? toRial(bR) : 0) + betrR, betRialAll: toRial(betUp), betRialR: toRial(bR), histOk: hist.length > 0, winsR: rUnits.filter(v => v > 0).length, lossesR: rUnits.filter(v => v < 0).length, countR: rUnits.length, count: poker.length + bet.length + betRial.length, bars, st, pR, cashUsdR, cashRialR, wdUsdR, depUsdR };
+  }, [poker, bet, betRial, usdRate, range, hist, anchor]);
   const [status, setStatus] = useState(null);
-  useEffect(() => { api(`/api/fun/status${usdRate ? `?usdRate=${Math.round(usdRate)}` : ''}`).then(setStatus).catch(() => {}); }, [usdRate, poker.length, bet.length]);
+  useEffect(() => { api(`/api/fun/status${usdRate ? `?usdRate=${Math.round(usdRate)}` : ''}`).then(setStatus).catch(() => {}); }, [usdRate, poker.length, bet.length, betRial.length]);
   const saveLimit = async v => { await api('/api/me', { method: 'PATCH', body: JSON.stringify({ funLossLimit: v }) }); setStatus(s => ({ ...(s || {}), limit: v })); };
   if (!data.count) return <section className="fn-glass fu-card"><LossLimit status={status} onSave={saveLimit} /></section>;
   const tone = n => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
   const rLabel = ranges.find(r => r[0] === range)?.[1] || '';
+  const shown = seriesOf(mode, data.has), legend = shown.map(k => <span key={k}><i className={k} />{NAME[k]}</span>);
+  const moved = f => shown.some(k => BET[k] && data.days.some(d => d[BET[k][f]])); // any deposit / withdrawal on a shown bet line
   const stM = (data.stByMode && data.stByMode[mode]) || data.st;
   return <section className="fn-glass fu-card">
     <div className="fu-head">
-      <div><h2>{mode === 'poker' ? 'وضعیت پوکر' : mode === 'bet' ? 'وضعیت بت' : 'وضعیت کلی پوکر و بت'}</h2><p>{mode === 'poker' ? `${faN(poker.length)} جلسه ثبت شده.` : data.hasBet ? (data.histOk ? 'بت با نرخ دلار همان روز به ریال تبدیل شده.' : `بت با دلار امروز (${faN(data.rate)} ریال) تبدیل شده؛ تاریخچهٔ نرخ در دسترس نبود.`) : bet.length ? 'نرخ دلار در دسترس نیست؛ بت فقط دلاری نشان داده می‌شود.' : 'فقط پوکر ثبت شده.'}</p></div>
+      <div><h2>{mode === 'all' ? 'وضعیت کلی پوکر و بت' : `وضعیت ${NAME[mode]}`}</h2><p>{mode === 'poker' ? `${faN(poker.length)} جلسه ثبت شده.` : mode === 'betr' ? `${faN(betRial.length)} روز ثبت شده.` : data.hasBet ? (data.histOk ? 'بت دلاری با نرخ دلار همان روز به ریال تبدیل شده.' : `بت دلاری با دلار امروز (${faN(data.rate)} ریال) تبدیل شده؛ تاریخچهٔ نرخ در دسترس نبود.`) : bet.length ? 'نرخ دلار در دسترس نیست؛ بت دلاری فقط به دلار نشان داده می‌شود.' : betRial.length ? 'پوکر و بت ریالی ثبت شده.' : 'فقط پوکر ثبت شده.'}</p></div>
       <div className="fu-seg fu-range">{ranges.map(([k, l]) => <button type="button" key={k} className={range === k ? 'on' : ''} onClick={() => pick(k)}>{l}</button>)}</div>
     </div>
-    {/* KPIs follow جمع / پوکر / بت from the top bar */}
-    <div className="fu-kpis">
+    {/* KPIs follow جمع / پوکر / بت دلاری / بت ریالی from the top bar */}
+    <div className={`fu-kpis ${mode === 'all' ? 'k5' : ''}`}>
       {mode === 'all' ? <>
       <div className={`fu-kpi main ${tone(data.totalR)}`}><small>جمع · {rLabel}</small><b>{bare(data.totalR)}</b><em>{data.countR ? `${faN(data.winsR)} برد · ${faN(data.lossesR)} باخت · وین‌ریت ${faN((data.winsR / data.countR) * 100)}٪` : 'در این بازه چیزی ثبت نشده'}</em></div>
-      <div className={`fu-kpi ${tone(data.totalAll)}`}><small>{past ? `جمع کل تا آخر ${mName}` : 'جمع کل از ابتدا'}</small><b>{bare(data.totalAll)}</b><em>پوکر {signed(data.pokerAll)} · بت {data.hasBet ? `${signed(data.betRialAll)} (${sign(data.betUsdAll)}${usdR(data.betUsdAll)})` : usdTxt(data.betUsdAll)}</em></div>
+      <div className={`fu-kpi ${tone(data.totalAll)}`}><small>{past ? `جمع کل تا آخر ${mName}` : 'جمع کل از ابتدا'}</small><b>{bare(data.totalAll)}</b><em>پوکر {signed(data.pokerAll)} · بت دلاری {data.hasBet ? `${signed(data.betRialAll)} (${sign(data.betUsdAll)}${usdR(data.betUsdAll)})` : usdTxt(data.betUsdAll)}{data.has.betr ? ` · بت ریالی ${signed(data.betrAll)}` : ''}</em></div>
       <div className={`fu-kpi ${tone(data.pokerR)}`}><small>پوکر · {rLabel}</small><b>{bare(data.pokerR)}</b><em>{faN(data.pR.length)} جلسه</em></div>
-      <div className={`fu-kpi ${tone(data.betUsdR)}`}><small>بت · {rLabel}</small><b>{data.hasBet ? bare(data.betRialR) : usdR(data.betUsdR)}</b><em>{data.hasBet ? `(${usdR(data.betUsdR)})` : 'بدون نرخ دلار'}</em></div>
+      <div className={`fu-kpi ${tone(data.betUsdR)}`}><small>بت دلاری · {rLabel}</small><b>{data.hasBet ? bare(data.betRialR) : usdR(data.betUsdR)}</b><em>{data.hasBet ? `(${usdR(data.betUsdR)})` : 'بدون نرخ دلار'}</em></div>
+      <div className={`fu-kpi ${tone(data.betrR)}`}><small>بت ریالی · {rLabel}</small><b>{bare(data.betrR)}</b><em>{faN(betRial.filter(x => x.date >= data.from && x.date <= anchor).length)} روز</em></div>
       </> : mode === 'poker' ? <>
       <div className={`fu-kpi main ${tone(data.pokerR)}`}><small>پوکر · {rLabel}</small><b>{bare(data.pokerR)}</b><em>{faN(data.pR.length)} جلسه</em></div>
       <div className={`fu-kpi ${tone(data.pokerAll)}`}><small>{past ? `پوکر تا آخر ${mName}` : 'پوکر از ابتدا'}</small><b>{bare(data.pokerAll)}</b><em>{faN(poker.filter(x => x.date <= anchor).length)} جلسه</em></div>
+      </> : mode === 'betr' ? <>
+      <div className={`fu-kpi main ${tone(data.betrR)}`}><small>بت ریالی · {rLabel}</small><b>{bare(data.betrR)}</b><em>{faN(betRial.filter(x => x.date >= data.from && x.date <= anchor).length)} روز</em></div>
+      <div className={`fu-kpi ${tone(data.betrAll)}`}><small>{past ? `بت ریالی تا آخر ${mName}` : 'بت ریالی از ابتدا'}</small><b>{bare(data.betrAll)}</b><em>{faN(betRial.filter(x => x.date <= anchor).length)} روز</em></div>
+      {data.wdRialR || data.depRialR ? <div className={`fu-kpi cash ${tone(data.cashIrrR)}`} title={CASH_HINT}><small>نقدشده · {rLabel}</small><b>{signed(data.cashIrrR)}</b><em>برداشت {bare(data.wdRialR)} · واریز {bare(data.depRialR)}</em></div> : null}
       </> : <>
-      <div className={`fu-kpi main ${tone(data.betUsdR)}`}><small>بت · {rLabel}</small><b>{data.hasBet ? bare(data.betRialR) : usdR(data.betUsdR)}</b><em>{data.hasBet ? `(${usdR(data.betUsdR)})` : 'بدون نرخ دلار'}</em></div>
-      <div className={`fu-kpi ${tone(data.betUsdAll)}`}><small>{past ? `بت تا آخر ${mName}` : 'بت از ابتدا'}</small><b>{data.hasBet ? bare(data.betRialAll) : usdR(data.betUsdAll)}</b><em>{data.hasBet ? `(${usdR(data.betUsdAll)}) · ` : ''}{faN(bet.filter(x => x.date <= anchor).length)} روز</em></div>
-      {data.wdUsdR || data.depUsdR ? <div className={`fu-kpi cash ${tone(data.cashUsdR)}`} title="برداشت منهای واریز در این بازه (منفی = بیشتر واریز کرده‌ای)؛ جزو سود و زیان نیست"><small>نقدشده · {rLabel}</small><b>{data.hasBet ? signed(data.cashRialR) : `${data.cashUsdR < 0 ? '−' : ''}${usdR(data.cashUsdR)}`}</b><em>{data.hasBet ? `(${data.cashUsdR < 0 ? '−' : ''}${usdR(data.cashUsdR)}) · ` : ''}برداشت {usdR(data.wdUsdR)} · واریز {usdR(data.depUsdR)}</em></div> : null}
+      <div className={`fu-kpi main ${tone(data.betUsdR)}`}><small>بت دلاری · {rLabel}</small><b>{data.hasBet ? bare(data.betRialR) : usdR(data.betUsdR)}</b><em>{data.hasBet ? `(${usdR(data.betUsdR)})` : 'بدون نرخ دلار'}</em></div>
+      <div className={`fu-kpi ${tone(data.betUsdAll)}`}><small>{past ? `بت دلاری تا آخر ${mName}` : 'بت دلاری از ابتدا'}</small><b>{data.hasBet ? bare(data.betRialAll) : usdR(data.betUsdAll)}</b><em>{data.hasBet ? `(${usdR(data.betUsdAll)}) · ` : ''}{faN(bet.filter(x => x.date <= anchor).length)} روز</em></div>
+      {data.wdUsdR || data.depUsdR ? <div className={`fu-kpi cash ${tone(data.cashUsdR)}`} title={CASH_HINT}><small>نقدشده · {rLabel}</small><b>{data.hasBet ? signed(data.cashRialR) : `${data.cashUsdR < 0 ? '−' : ''}${usdR(data.cashUsdR)}`}</b><em>{data.hasBet ? `(${data.cashUsdR < 0 ? '−' : ''}${usdR(data.cashUsdR)}) · ` : ''}برداشت {usdR(data.wdUsdR)} · واریز {usdR(data.depUsdR)}</em></div> : null}
       </>}
     </div>
     {mode === 'all' ? <LossLimit status={status} onSave={saveLimit} /> : null}
     {/* streaks: «پشت‌سرهم» counts consecutive winning / losing sessions (days for bet) of the chosen kind */}
     <div className="fu-streaks">
-      <span className={stM.cur.kind === 'win' ? 'pos' : stM.cur.kind === 'loss' ? 'neg' : ''}><small>{mode === 'bet' ? 'روند فعلی بت' : mode === 'poker' ? 'روند فعلی پوکر' : 'روند فعلی (پوکر و بت)'}</small><b>{stM.cur.n ? `${faN(stM.cur.n)} ${stM.cur.kind === 'win' ? 'برد' : 'باخت'} پشت‌سرهم` : '—'}</b></span>
-      <span className="pos"><small>بیشترین برد پشت‌سرهم{mode === 'bet' ? ' (روز)' : ' (جلسه)'}</small><b>{faN(stM.bestWin)}</b></span>
-      <span className="neg"><small>بیشترین باخت پشت‌سرهم{mode === 'bet' ? ' (روز)' : ' (جلسه)'}</small><b>{faN(stM.worstLoss)}</b></span>
+      <span className={stM.cur.kind === 'win' ? 'pos' : stM.cur.kind === 'loss' ? 'neg' : ''}><small>{mode === 'all' ? 'روند فعلی (پوکر و بت)' : `روند فعلی ${NAME[mode]}`}</small><b>{stM.cur.n ? `${faN(stM.cur.n)} ${stM.cur.kind === 'win' ? 'برد' : 'باخت'} پشت‌سرهم` : '—'}</b></span>
+      <span className="pos"><small>بیشترین برد پشت‌سرهم{BET[mode] ? ' (روز)' : ' (جلسه)'}</small><b>{faN(stM.bestWin)}</b></span>
+      <span className="neg"><small>بیشترین باخت پشت‌سرهم{BET[mode] ? ' (روز)' : ' (جلسه)'}</small><b>{faN(stM.worstLoss)}</b></span>
     </div>
     <div className="fu-grid">
-      <div className="fu-modebar">{modeProp ? null : <div className="fu-seg">{[['all', 'جمع'], ['poker', 'پوکر'], ['bet', 'بت']].map(([k, l]) => <button type="button" key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>)}</div>}{mode === 'bet' && !data.hasBet ? <small>بدون نرخ دلار، بت به ریال قابل‌نمایش نیست.</small> : null}</div>
-      <div className="fu-panel"><div className="fu-ph"><h3>روند · {rLabel}</h3><div className="fu-legend">{mode === 'all' ? <span><i className="total" />جمع</span> : null}{mode !== 'bet' ? <span><i className="poker" />پوکر</span> : null}{data.hasBet && mode !== 'poker' ? <span><i className="bet" />بت</span> : null}{mode !== 'poker' && data.days.some(d => d.wd) ? <span className="fu-lg-wd">▼ برداشت</span> : null}{mode !== 'poker' && data.days.some(d => d.dep) ? <span className="fu-lg-dep">▲ واریز</span> : null}</div></div><CumChart days={data.days} hasBet={data.hasBet} mode={mode} /><p className="fu-how">هر نقطه = جمع سود و زیان از ابتدای بازه تا آن روز (پوکر به {UF()}، بت × نرخ دلار همان روز).</p></div>
-      <div className="fu-panel"><div className="fu-ph"><h3>{range === 'm' || range === 'm2' ? 'خالص هر روز بازی' : 'خالص هر ماه'}{mode === 'all' ? '' : mode === 'poker' ? ' · پوکر' : ' · بت'}</h3><div className="fu-legend">{mode !== 'bet' ? <span><i className="poker" />پوکر</span> : null}{data.hasBet && mode !== 'poker' ? <span><i className="bet" />بت</span> : null}{mode === 'all' ? <span>عدد بالای ستون = جمع روز</span> : null}</div></div><NetBars items={data.bars} mode={mode} hasBet={data.hasBet} /></div>
+      <div className="fu-modebar">{modeProp ? null : <div className="fu-seg">{[['all', 'جمع'], ...Object.entries(NAME)].map(([k, l]) => <button type="button" key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>)}</div>}{mode === 'bet' && !data.hasBet ? <small>بدون نرخ دلار، بت دلاری به ریال قابل‌نمایش نیست.</small> : null}</div>
+      <div className="fu-panel"><div className="fu-ph"><h3>روند · {rLabel}</h3><div className="fu-legend">{mode === 'all' ? <span><i className="total" />جمع</span> : null}{legend}{moved('wd') ? <span className="fu-lg-wd">▼ برداشت</span> : null}{moved('dep') ? <span className="fu-lg-dep">▲ واریز</span> : null}</div></div><CumChart days={data.days} has={data.has} mode={mode} /><p className="fu-how">هر نقطه = جمع سود و زیان از ابتدای بازه تا آن روز (پوکر و بت ریالی به {UF()}، بت دلاری × نرخ دلار همان روز).</p></div>
+      <div className="fu-panel"><div className="fu-ph"><h3>{range === 'm' || range === 'm2' ? 'خالص هر روز بازی' : 'خالص هر ماه'}{mode === 'all' ? '' : ` · ${NAME[mode]}`}</h3><div className="fu-legend">{legend}{mode === 'all' ? <span>عدد بالای ستون = جمع روز</span> : null}</div></div><NetBars items={data.bars} mode={mode} has={data.has} /></div>
     </div>
-    {mode !== 'bet' ? <Locations poker={data.pR} title={`پوکر بر اساس مکان · ${rLabel}`} /> : null}
+    {!BET[mode] ? <Locations poker={data.pR} title={`پوکر بر اساس مکان · ${rLabel}`} /> : null}
   </section>;
 }
 

@@ -142,6 +142,68 @@ const ICONS = { 'خوراک': '🍔', 'حمل‌ونقل': '🚕', 'قبض': '�
 const COLORS = ['#22d3ee', '#a78bfa', '#fbbf24', '#34d399', '#f472b6', '#60a5fa', '#fb7185', '#4ade80', '#f97316']
 const usd = (n) => `$${fa(Math.round(Math.abs(Number(n) || 0)))}` // whole dollars
 const signedUsd = (n) => usd(n) // colour (pos/neg) carries the sign
+const NO_BET = { items: [], stats: {}, suggestedStart: 0, suggestedStartDate: null }
+// One bet ledger (one row per day). cur = 'USD' («بت دلاری») or 'IRR' («بت ریالی»): the same section over two separate ledgers.
+function BetSection({ cur, data, range, rateOn, onSubmit, onEdit, send }) {
+  const rial = cur === 'IRR', name = rial ? 'بت ریالی' : 'بت دلاری', u = rial ? 'ریال' : '$'
+  const money = rial ? (n) => amt(Math.abs(Number(n) || 0)) : usd, total = rial ? (n) => short(Math.abs(Number(n) || 0)) : signedUsd
+  const st = data.stats || {}, items = (data.items || []).filter((d) => d.date >= range.from && d.date <= range.to)
+  const max = Math.max(1, ...items.map((d) => Math.abs(d.result || 0)))
+  return (
+    <section className={`fn-glass fn-list ${rial ? 'fn-betr-sec' : 'fn-bet-sec'}`}>
+      <div className="fn-head"><h2>{name}</h2><Drawer label="روز" title={`روز ${name}`}>
+        <form className="fn-form" onSubmit={(e) => onSubmit(e, cur)} key={data.suggestedStartDate || 'bet-form'}>
+          <JalaliDateInput name="date" defaultValue={isoToday()} />
+          <div>
+            {/* the very first day has no «داشتم» yet: left empty, the server takes it as the baseline instead of a win */}
+            <input name="start" inputMode="decimal" defaultValue={data.suggestedStartDate ? data.suggestedStart || 0 : ''} placeholder={`مبلغی که داشتم (${u})`} />
+            <input name="balance" required inputMode="decimal" placeholder={`موجودی پایان روز (${u})`} />
+          </div>
+          <div>
+            <input name="deposit" inputMode="decimal" placeholder={`واریز (${u})`} />
+            <input name="withdraw" inputMode="decimal" placeholder={`برداشت (${u})`} />
+          </div>
+          <input name="note" placeholder="یادداشت" />
+          <button className="fn-save">ثبت روز</button>
+        </form>
+      </Drawer></div>
+      <p className="sub">هیچ تراکنشی نمی‌سازد و در آمار درآمد/هزینه نمی‌آید.</p>
+      <div className="fn-cats fn-poker-stats">
+        <div className="fn-soft fn-cat"><b>سود/زیان ماه</b><small>{total(st.profit || 0)}</small></div>
+        <div className="fn-soft fn-cat"><b>روزها</b><small>{fa(st.days || 0)} ({fa(st.wins || 0)} برد · {fa(st.losses || 0)} باخت)</small></div>
+        <div className="fn-soft fn-cat"><b>وین‌ریت</b><small>{fa(st.winRate || 0)}٪</small></div>
+        <div className="fn-soft fn-cat"><b>بهترین/بدترین روز</b><small>{st.best ? total(st.best.result) : '—'} · {st.worst ? total(st.worst.result) : '—'}</small></div>
+      </div>
+      {items.length ? (
+        <div className="fn-bet-mini">
+          {items.map((d) => (
+            <div key={d.id} className="fn-bet-bar" title={`${jalaliShort(d.date)} · ${total(d.result)}`}>
+              <i className={d.result >= 0 ? 'pos' : 'neg'} style={{ height: `${Math.max(6, Math.round((Math.abs(d.result) / max) * 44))}px` }} />
+              <span>{jalaliDay(d.date)}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {items.length ? items.slice().reverse().map((item) => {
+        const r = rial ? 0 : rateOn(item.date, Number(item.usdRate))
+        return (
+          <article key={item.id} className="fn-row">
+            <div>
+              <b>{jalaliShort(item.date)}</b>
+              <small>داشتم {money(item.start)} · واریز {money(item.deposit)} · برداشت {money(item.withdraw)} · موجودی {money(item.balance)}{item.note ? ` · ${item.note}` : ''}</small>
+              {r ? <small className="fn-bet-rial">دلار آن روز {fa(Math.round(r))}</small> : null}
+            </div>
+            <span className={`amt ${item.result >= 0 ? 'pos' : 'neg'}`}>{r ? <>{short(Math.abs(item.result * r))} <small>({usd(item.result)})</small></> : money(item.result)}</span>
+            <div className="fn-ops">
+              <button type="button" onClick={() => onEdit(item)}>ویرایش</button>
+              <button type="button" className="del" onClick={() => { if (window.confirm('این روز حذف شود؟')) send(`/api/bet/${item.id}`, {}, 'حذف شد.', 'DELETE') }}>حذف</button>
+            </div>
+          </article>
+        )
+      }) : <p className="fn-empty">روزی برای این ماه ثبت نشده.</p>}
+    </section>
+  )
+}
 const ALERT_COND = { price_above: 'قیمت بالاتر از', price_below: 'قیمت پایین‌تر از', pnl_pct_above: 'سود٪ بالاتر از', pnl_pct_below: 'زیان٪ پایین‌تر از' }
 // Navigation: five groups. Old ids stay valid in links (dash → ledger; bills / fun are sub-views of their group).
 const NAV = [
@@ -455,14 +517,14 @@ export function FinanceReact({ Nav }) {
   const [pokerAll, setPokerAll] = useState([])
   const [pfSnaps, setPfSnaps] = useState(null)
   const [closedOpen, setClosedOpen] = useState(null)
-  // جمع / پوکر / بت: chosen in the top bar next to the month; drives the charts and which list shows below
+  // جمع / پوکر / بت دلاری / بت ریالی: chosen in the top bar next to the month; drives the charts and which list shows below
   const [funMode, setFunMode] = useState(() => { try { return localStorage.getItem('lifeos-fun-mode') || 'all' } catch { return 'all' } })
   const pickFunMode = (m) => { setFunMode(m); try { localStorage.setItem('lifeos-fun-mode', m) } catch {} }
   const [pfTx, setPfTx] = useState(null), [pfHist, setPfHist] = useState({}), [pfClose, setPfClose] = useState({})
   const usdHist = useUsdHistory(tab === 'fun')
   const snapSent = useRef(false)
   const [pokerSummary, setPokerSummary] = useState({ sessions: 0, profit: 0, wins: 0, losses: 0, pushes: 0, totalBuyIn: 0, totalCashOut: 0 })
-  const [bet, setBet] = useState({ items: [], stats: {}, suggestedStart: 0, suggestedStartDate: null })
+  const [bet, setBet] = useState(NO_BET), [betRial, setBetRial] = useState(NO_BET) // two separate ledgers: dollar and rial
   const [alerts, setAlerts] = useState([])
   const [recatPreview, setRecatPreview] = useState(null)
   const [recatBusy, setRecatBusy] = useState(false)
@@ -492,7 +554,7 @@ export function FinanceReact({ Nav }) {
         [`/api/finance?${rq}`], [`/api/transactions?${rq}`],
         ['/api/accounts', { accounts: [] }], [`/api/budgets?month=${month}&legacy=${legacyKey(month)}&${rq}`, { budgets: [] }],
         ['/api/debts', { items: [] }], ['/api/portfolio', { items: [], totals: {} }],
-        [`/api/poker?${rq}`, { items: [] }], [`/api/poker/summary?${rq}`, {}], [`/api/bet?${rq}`, { items: [], stats: {} }],
+        [`/api/poker?${rq}`, { items: [] }], [`/api/poker/summary?${rq}`, {}], [`/api/bet?${rq}`, NO_BET], [`/api/bet?currency=IRR&${rq}`, NO_BET],
         ['/api/investments/alerts', { items: [] }], ['/api/poker', { items: [] }],
         ...months.map((m) => { const r = jRange(m); return [`/api/finance?from=${r.from}&to=${r.to}`, { income: 0, expense: 0 }] }),
       ]
@@ -500,7 +562,7 @@ export function FinanceReact({ Nav }) {
       try { b = await api('/api/bundle?' + want.map(([u]) => 'p=' + encodeURIComponent(u)).join('&')) } catch { /* older Worker without /api/bundle */ }
       const got = b ? want.map(([, fb], i) => { const it = b.items?.[i]; if (it && it.status < 400) return it.body; if (fb) return fb; throw new Error(it?.body?.error || 'دریافت اطلاعات ناموفق بود.') })
         : await Promise.all(want.map(([u, fb]) => fb ? api(u).catch(() => fb) : api(u)))
-      const [sum, list, acc, bud, debt, pf, pk, pkSum, bt, al, pkAll, ...hist] = got
+      const [sum, list, acc, bud, debt, pf, pk, pkSum, bt, btR, al, pkAll, ...hist] = got
       if (seq !== loadSeq.current) return
       setSummary(sum)
       setTxs(list.items || [])
@@ -516,7 +578,8 @@ export function FinanceReact({ Nav }) {
       setPoker(pk.items || [])
       setPokerAll(pkAll.items || [])
       setPokerSummary(pkSum || {})
-      setBet(bt || { items: [], stats: {} })
+      setBet(bt || NO_BET)
+      setBetRial(btR?.currency === 'IRR' ? btR : NO_BET) // an older Worker ignores ?currency and answers with the dollar ledger
       setAlerts(al.items || [])
       api('/api/transactions/recurring').then((d) => setRecurring(d.items || [])).catch(() => {})
       api('/api/savings-goals').then((d) => setGoals(d.items || [])).catch(() => {})
@@ -549,14 +612,12 @@ export function FinanceReact({ Nav }) {
   const payable = debts.filter((d) => d.type === 'payable').reduce((s, d) => s + d.amount, 0)
   const face = holdAssetType === 'dollar' || holdAssetType === 'euro'
   const mRange = jRange(month)
-  const betMonthItems = (bet.items || []).filter((d) => d.date >= mRange.from && d.date <= mRange.to)
   const miscSum = cats.filter(([n]) => n === 'متفرقه').reduce((a, [, v]) => a + v, 0)
   const miscPct = expense ? Math.round((miscSum / expense) * 100) : 0
   const setCat = async (item, category) => {
     if (!category) return
     try { const r = await api(`/api/transactions/${item.id}`, { method: 'PATCH', body: JSON.stringify({ category, learn: true }) }); setNotice(`«${item.title}» ← ${category}${r.learned ? ` · ${fa(r.learned)} تراکنش مشابه هم دسته‌بندی شد` : r.learnSkipped ? ' · عنوان عمومی است؛ فقط همین یکی عوض شد' : ''}`); setUndoBatch(r.learnBatch || null); await load() } catch (e) { setNotice(e.message) }
   }
-  const betMax = Math.max(1, ...betMonthItems.map((d) => Math.abs(d.result || 0)))
 
   const usdRate = rates.price_dollar_rl || 0, eurRate = rates.price_eur || 0
   const toRial = (n, cur) => (cur === 'USD' ? (usdRate ? n * usdRate : 0) : cur === 'EUR' ? (eurRate ? n * eurRate : 0) : n)
@@ -728,14 +789,15 @@ export function FinanceReact({ Nav }) {
     e.currentTarget.reset()
   }
 
-  const submitBet = (e) => {
+  const submitBet = (e, cur) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const body = { date: f.get('date'), deposit: Number(f.get('deposit') || 0), withdraw: Number(f.get('withdraw') || 0), balance: Number(f.get('balance')), note: f.get('note') }
     const start = f.get('start')
     if (start !== '') body.start = Number(start)
+    if (cur === 'IRR') body.currency = 'IRR'
     if (rates.price_dollar_rl) body.usdRate = rates.price_dollar_rl
-    send('/api/bet', body, 'روز بت ثبت شد.')
+    send('/api/bet', body, cur === 'IRR' ? 'روز بت ریالی ثبت شد.' : 'روز بت دلاری ثبت شد.')
     e.currentTarget.reset()
   }
 
@@ -777,7 +839,7 @@ export function FinanceReact({ Nav }) {
           <h1>مالی</h1>
           <MonthPicker value={month} onChange={setMonth} />
           <span className="fn-unit" role="radiogroup" aria-label="واحد نمایش">{[['rial', 'ریال'], ['toman', 'تومان']].map(([k, l]) => <button key={k} type="button" className={unit === k ? 'on' : ''} onClick={() => switchUnit(k)}>{l}</button>)}</span>
-          {tab === 'fun' ? <span className="fn-unit fn-funmode" role="radiogroup" aria-label="نمایش">{[['all', 'جمع'], ['poker', 'پوکر'], ['bet', 'بت']].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={funMode === k} className={funMode === k ? 'on' : ''} onClick={() => pickFunMode(k)}>{l}</button>)}</span> : null}
+          {tab === 'fun' ? <span className="fn-unit fn-funmode" role="radiogroup" aria-label="نمایش">{[['all', 'جمع'], ['poker', 'پوکر'], ['bet', 'بت دلاری'], ['betr', 'بت ریالی']].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={funMode === k} className={funMode === k ? 'on' : ''} onClick={() => pickFunMode(k)}>{l}</button>)}</span> : null}
           <nav className="fl-nav" aria-label="بخش‌های مالی">{NAV.map(([id, label, ids]) => <button key={id} type="button" className={ids.includes(tab) ? 'on' : ''} aria-current={ids.includes(tab) ? 'page' : undefined} onClick={() => { if (!ids.includes(tab)) setTab(id) }}>{label}</button>)}</nav>
           {(() => { const g = NAV.find(([, , ids]) => ids.includes(tab)); return g && g[3] ? <nav className="fl-sub" aria-label={g[1]}>{g[3].map(([id, l]) => <button key={id} type="button" className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{l}</button>)}</nav> : null })()}
         </header>
@@ -1183,7 +1245,7 @@ export function FinanceReact({ Nav }) {
         {tab === 'fun' ? (
           <>
           <p className="fn-note fn-fun-note">پوکر و بت جدا از درآمد و هزینه‌اند و در آمار ماه حساب نمی‌شوند.</p>
-          <FunOverview poker={pokerAll} bet={bet.items || []} usdRate={usdRate} monthFrom={mRange.from} monthTo={mRange.to} mode={funMode} />
+          <FunOverview poker={pokerAll} bet={bet.items || []} betRial={betRial.items || []} usdRate={usdRate} monthFrom={mRange.from} monthTo={mRange.to} mode={funMode} />
           <div className={`fn-2 fun-${funMode}`}>
             <section className="fn-glass fn-list fn-poker-sec">
               <div className="fn-head"><h2>پوکر</h2><Drawer label="جلسه" title="جلسهٔ پوکر">
@@ -1221,54 +1283,8 @@ export function FinanceReact({ Nav }) {
                 )
               }) : <p className="fn-empty">جلسه‌ای در این ماه نیست.</p>}
             </section>
-            <section className="fn-glass fn-list fn-bet-sec">
-              <div className="fn-head"><h2>بت (دلاری)</h2><Drawer label="روز" title="روز بت">
-<form className="fn-form" onSubmit={submitBet} key={bet.suggestedStartDate || 'bet-form'}>
-                <JalaliDateInput name="date" defaultValue={isoToday()} />
-                <div>
-                  <input name="start" inputMode="decimal" defaultValue={bet.suggestedStart || 0} placeholder="مبلغی که داشتم ($)" />
-                  <input name="balance" required inputMode="decimal" placeholder="موجودی پایان روز ($)" />
-                </div>
-                <div>
-                  <input name="deposit" inputMode="decimal" placeholder="واریز ($)" />
-                  <input name="withdraw" inputMode="decimal" placeholder="برداشت ($)" />
-                </div>
-                <input name="note" placeholder="یادداشت" />
-                <button className="fn-save">ثبت روز</button>
-              </form>
-</Drawer></div>
-              <p className="sub">هیچ تراکنشی نمی‌سازد و در آمار درآمد/هزینه نمی‌آید.</p>
-              <div className="fn-cats fn-poker-stats">
-                <div className="fn-soft fn-cat"><b>سود/زیان ماه</b><small>{signedUsd(bet.stats?.profit || 0)}</small></div>
-                <div className="fn-soft fn-cat"><b>روزها</b><small>{fa(bet.stats?.days || 0)} ({fa(bet.stats?.wins || 0)} برد · {fa(bet.stats?.losses || 0)} باخت)</small></div>
-                <div className="fn-soft fn-cat"><b>وین‌ریت</b><small>{fa(bet.stats?.winRate || 0)}٪</small></div>
-                <div className="fn-soft fn-cat"><b>بهترین/بدترین روز</b><small>{bet.stats?.best ? signedUsd(bet.stats.best.result) : '—'} · {bet.stats?.worst ? signedUsd(bet.stats.worst.result) : '—'}</small></div>
-              </div>
-              {betMonthItems.length ? (
-                <div className="fn-bet-mini">
-                  {betMonthItems.map((d) => (
-                    <div key={d.id} className="fn-bet-bar" title={`${jalaliShort(d.date)} · ${signedUsd(d.result)}`}>
-                      <i className={d.result >= 0 ? 'pos' : 'neg'} style={{ height: `${Math.max(6, Math.round((Math.abs(d.result) / betMax) * 44))}px` }} />
-                      <span>{jalaliDay(d.date)}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              {betMonthItems.length ? betMonthItems.slice().reverse().map((item) => (
-                <article key={item.id} className="fn-row">
-                  <div>
-                    <b>{jalaliShort(item.date)}</b>
-                    <small>داشتم {usd(item.start)} · واریز {usd(item.deposit)} · برداشت {usd(item.withdraw)} · موجودی {usd(item.balance)}{item.note ? ` · ${item.note}` : ''}</small>
-                    {(() => { const r = makeRateOn(usdHist, usdRate)(item.date, Number(item.usdRate)); return r ? <small className="fn-bet-rial">دلار آن روز {fa(Math.round(r))}</small> : null })()}
-                  </div>
-                  {(() => { const r = makeRateOn(usdHist, usdRate)(item.date, Number(item.usdRate)); return <span className={`amt ${item.result >= 0 ? 'pos' : 'neg'}`}>{r ? <>{short(Math.abs(item.result * r))} <small>({usd(item.result)})</small></> : usd(item.result)}</span> })()}
-                  <div className="fn-ops">
-                    <button type="button" onClick={() => setEditing({ type: 'bet', item })}>ویرایش</button>
-                    <button type="button" className="del" onClick={() => { if (window.confirm('این روز حذف شود؟')) send(`/api/bet/${item.id}`, {}, 'حذف شد.', 'DELETE') }}>حذف</button>
-                  </div>
-                </article>
-              )) : <p className="fn-empty">روزی برای این ماه ثبت نشده.</p>}
-            </section>
+            <BetSection cur="USD" data={bet} range={mRange} rateOn={makeRateOn(usdHist, usdRate)} onSubmit={submitBet} onEdit={(item) => setEditing({ type: 'bet', item })} send={send} />
+            <BetSection cur="IRR" data={betRial} range={mRange} onSubmit={submitBet} onEdit={(item) => setEditing({ type: 'bet', item })} send={send} />
           </div>
           </>
         ) : null}
@@ -1310,7 +1326,7 @@ export function FinanceReact({ Nav }) {
             send(`/api/${path}/${editing.item.id}`, body, 'ذخیره شد.', 'PATCH')
             setEditing(null)
           }}>
-            <h2>ویرایش {editing.type === 'debt' ? 'بدهی / طلب' : editing.type === 'account' ? 'حساب' : editing.type === 'poker' ? 'جلسهٔ پوکر' : editing.type === 'bet' ? 'روز بت' : 'تراکنش'}</h2>
+            <h2>ویرایش {editing.type === 'debt' ? 'بدهی / طلب' : editing.type === 'account' ? 'حساب' : editing.type === 'poker' ? 'جلسهٔ پوکر' : editing.type === 'bet' ? (editing.item.currency === 'IRR' ? 'روز بت ریالی' : 'روز بت دلاری') : 'تراکنش'}</h2>
             {editing.type === 'debt' ? (
               <>
                 <input name="person" required defaultValue={editing.item.person} placeholder="نام شخص" />
