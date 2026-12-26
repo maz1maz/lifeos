@@ -4,7 +4,7 @@ Sep 26, 2026 · @Hamid reza
 
 ## مقدمه
 
-این سند از روی ۱۴۴ صفحه یادداشت دست‌نویس کلاس خصوصی زبان (جلسه‌های ۱ تا ۳۳، در دو دفترچه) تهیه شده و به‌جای ترتیب زمانی جلسات، بر اساس **موضوع** دسته‌بندی شده تا مرور و آماده‌سازی برای آیلتس ساده‌تر باشد.
+این سند از روی ۱۴۴ صفحه یادداشت دست‌نویس کلاس خصوصی زبان (جلسه‌های ۱ تا ۳۴، در دو دفترچه) تهیه شده و به‌جای ترتیب زمانی جلسات، بر اساس **موضوع** دسته‌بندی شده تا مرور و آماده‌سازی برای آیلتس ساده‌تر باشد.
 
 ساختار سند:
 
@@ -1826,3 +1826,225 @@ traffic غیرقابل‌شمارش (U) است: "There is a lot of traffic." (ن
 | deliver (v.) | /dɪˈlɪvər/ | تحویل دادن، رساندن | They deliver free of charge. |
 
 **نکته آیلتس (Part 1 — Shopping):** "I prefer small shops because they're friendlier, but the hypermarket is more convenient. I usually do the shopping online and they deliver it the same day."
+
+## جلسه ۳۴: سلامتی و بیماری، خانه و اتاق‌ها، کارهای خانه و collocation مرگ
+
+### Collocation: death (مرگ)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| cause death (v.) | /kɔːz deθ/ | باعث مرگ شدن | Smoking can cause death. |
+| the cause of death (n.) | /ðə kɔːz əv deθ/ | علت مرگ | The cause of death was a heart attack. |
+| escape death | /ɪˈskeɪp/ | از مرگ گریختن، جان سالم به در بردن | He narrowly escaped death in the accident. |
+| get over a death | /ɡet ˈoʊvər/ | با مرگ (عزیزی) کنار آمدن | It took her years to get over her father's death. |
+| mourn a death | /mɔːrn/ | عزاداری کردن برای مرگ کسی | The whole country mourned his death. |
+| be crushed to death | /krʌʃt/ | زیر چیزی له شدن و مردن | Two people were crushed to death in the crowd. |
+| bleed to death | /bliːd/ | از خونریزی مردن | He could have bled to death. |
+| freeze to death | /friːz/ | از سرما مردن | Many animals froze to death that winter. |
+| starve to death | /stɑːrv/ | از گرسنگی مردن | Millions starved to death in the famine. |
+| condemn to death | /kənˈdem/ | محکوم به مرگ کردن | He was condemned to death. |
+| on / at the point of death | /ət ðə pɔɪnt əv deθ/ | در آستانهٔ مرگ | The patient was at the point of death. |
+| in the event of (his) death | /ɪn ðɪ ɪˈvent əv/ | در صورت فوت (او) | In the event of his death, the house goes to his son. |
+| an early death | /ˈɜːrli/ | مرگ زودرس | He died an early death at 40. |
+| certain death | /ˈsɜːrtn/ | مرگ قطعی و حتمی | They saved him from certain death. |
+
+**نکته:** "I'm bored to death / scared to death" در گفتار یعنی «خیلی زیاد» (نه مرگ واقعی): "I was scared to death!"
+
+### سلامتی و بیماری — Unit 9 (Student's Book)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| notice (v.) | /ˈnoʊtɪs/ | متوجه شدن، توجه کردن | I noticed you were coughing. |
+| health problems | /helθ ˈprɒbləmz/ | مشکلات سلامتی | He has some health problems. |
+| make suggestions | /ˈsədʒestʃənz/ | پیشنهاد دادن | The doctor made some suggestions. |
+| a cold | /koʊld/ | سرماخوردگی | I have a cold. |
+| flu = influenza | /fluː/, /ˌɪnfluˈenzə/ | آنفلوانزا | She's in bed with flu. |
+| a sore throat | /sɔːr θroʊt/ | گلودرد | I've got a sore throat. |
+| a sore back | /sɔːr bæk/ | کمردرد | Lifting boxes gave me a sore back. |
+| stomach (n.) | /ˈstʌmək/ | معده، شکم | My stomach hurts. |
+| knee (n.) | /niː/ | زانو | I hurt my knee playing football. |
+| have a hurt / ache / pain | /eɪk/, /peɪn/ | درد داشتن | I have a pain in my back. |
+| a headache | /ˈhedeɪk/ | سردرد | I've got a terrible headache. |
+| a stomachache | /ˈstʌməkeɪk/ | معده‌درد، دل‌درد | Too much cake gave me a stomachache. |
+| fever = a temperature | /ˈfiːvər/, /ˈtemprətʃər/ | تب | He has a high temperature. |
+| a cough (n.) — cough (v.) | /kɒf/ | سرفه — سرفه کردن | She has a bad cough. |
+| dry skin | /draɪ skɪn/ | پوست خشک | Winter gives me dry skin. |
+| late (adv.) | /leɪt/ | دیروقت | Don't stay up late. |
+
+**suggest:** دو ساختار درست: **suggest + V-ing** → "I suggest taking an aspirin." — **suggest that + you + (should) + verb** → "I suggest that you (should) see a doctor." (نه ✗ "I suggest you to see…")
+
+**مکالمه نمونه:** "What's the matter?" / "What's wrong?" — "I'm not feeling too well. I've got a sore throat and a temperature." — "I suggest staying in bed and having some hot tea."
+
+### گوش دادن (Listening) — Unit 9
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| so-so | /ˈsoʊ soʊ/ | نه خوب نه بد، متوسط | "How do you feel?" "So-so." |
+| painful (adj.) | /ˈpeɪnfl/ | دردناک | My knee is very painful. |
+| fall – fell (v.) | /fɔːl/ – /fel/ | افتادن | I fell off my bike. |
+| luckily (adv.) | /ˈlʌkɪli/ | خوشبختانه | Luckily, nothing was broken. |
+| break (v.) | /breɪk/ | شکستن | Did you break your arm? |
+| take an X-ray | /ˈeks reɪ/ | عکس (رادیولوژی) گرفتن | The doctor took an X-ray. |
+| a bandage on it | /ˈbændɪdʒ/ | باند پیچیدن روی آن | Put a bandage on it. |
+| not at all | /nɒt ət ɔːl/ | اصلاً، به هیچ وجه | "Does it hurt?" "Not at all." |
+| I guess / I suppose | /ɡes/, /səˈpoʊz/ | فکر کنم، حدس می‌زنم | I guess it's just a cold. |
+| any good | /ˈeni ɡʊd/ | فایده داشتن، به درد خوردن | Was the medicine any good? |
+| a bit better | /ə bɪt ˈbetər/ | کمی بهتر | I feel a bit better today. |
+| go away | /ɡoʊ əˈweɪ/ | از بین رفتن، خوب شدن | The pain will go away. |
+| get worse | /ɡet wɜːrs/ | بدتر شدن | If it gets worse, call the doctor. |
+| still (adv.) | /stɪl/ | هنوز | My throat is still sore. |
+| sore (adj.) | /sɔːr/ | دردناک، ملتهب | My eyes are sore. |
+| perfectly (adv.) | /ˈpɜːrfɪktli/ | کاملاً | I'm perfectly fine now. |
+| probably (adv.) | /ˈprɒbəbli/ | احتمالاً | It's probably the flu. |
+| fresh / oily / spicy (adj.) | /freʃ/, /ˈɔɪli/, /ˈspaɪsi/ | تازه / چرب / تند | Avoid oily and spicy food. |
+| contact lens | /ˈkɒntækt lenz/ | لنز (چشم) | I wear contact lenses. |
+| maybe (adv.) | /ˈmeɪbi/ | شاید | Maybe you should rest. |
+| for a while / in a little while | /waɪl/ | برای مدتی / کمی بعد | Lie down for a while. / I'll check on you in a little while. |
+| actually (adv.) | /ˈæktʃuəli/ | در واقع | Actually, I feel fine. |
+| forehead (n.) | /ˈfɔːrhed/ | پیشانی | Her forehead is hot. |
+| turn off ≠ turn on | /tɜːrn ɒf/ | خاموش کردن ≠ روشن کردن | Turn off the bright light. |
+| bright (adj.) | /braɪt/ | روشن، پرنور | The light is too bright. |
+| lie down (v.) | /laɪ daʊn/ | دراز کشیدن | Lie down and close your eyes. |
+| check on | /tʃek ɒn/ | سر زدن، وضعیت را بررسی کردن | The nurse will check on you. |
+| have / take a rest — get some rest | /rest/ | استراحت کردن | You should get some rest. |
+| ignore (v.) | /ɪɡˈnɔːr/ | نادیده گرفتن، چشم‌پوشی کردن | Don't ignore the pain. |
+| take some medicine | /ˈmedsn/ | دارو خوردن | Take some medicine and go to bed. |
+| a stiff neck — the muscles hurt | /stɪf nek/ | گرفتگی گردن — عضلات درد می‌کنند | I woke up with a stiff neck. |
+| insomnia (n.) — not able to sleep | /ɪnˈsɒmniə/ | بی‌خوابی | Stress can cause insomnia. |
+| sprain = twist (v.) | /spreɪn/ | پیچ خوردن (مچ و …) | I sprained my ankle. |
+| sting (n./v.) — a bee sting | /stɪŋ/ | نیش (زدن) — نیش زنبور | A bee stung me. |
+| bee (n.) | /biː/ | زنبور | There's a bee in the room. |
+| accident (n.) | /ˈæksɪdənt/ | حادثه، تصادف | He had an accident at work. |
+
+### خانه و آپارتمان — Voc 38
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| flat {Br.} = apartment {Am.} | /flæt/ | آپارتمان | I live in a small flat. |
+| block of flats | /blɒk əv flæts/ | ساختمان آپارتمانی | We live in a block of flats. |
+| town centre | /taʊn ˈsentər/ | مرکز شهر | Our flat is in the town centre. |
+| neighbour (n.) | /ˈneɪbər/ | همسایه | My neighbours are very friendly. |
+| on the top floor | /ɒn ðə tɒp flɔːr/ | در بالاترین طبقه | We live on the top floor. |
+| on the second floor | /ˈsekənd flɔːr/ | در طبقهٔ دوم | Her office is on the second floor. |
+| on the ground floor {Br.} | /ɡraʊnd flɔːr/ | در طبقهٔ همکف | The shop is on the ground floor. |
+| basement (n.) | /ˈbeɪsmənt/ | زیرزمین | We keep our bikes in the basement. |
+| rubbish (n.) {Br.} = trash / garbage {Am.} | /ˈrʌbɪʃ/ | آشغال، زباله | Take the rubbish out. |
+| front door | /frʌnt dɔːr/ | در ورودی (جلویی) | Lock the front door. |
+| steps (n.) | /steps/ | پله (یک یا چند پلهٔ بیرون ساختمان) | There are three steps up to the front door. |
+| stairs (n.) | /sterz/ | راه‌پله، پلکان (داخل ساختمان) | Take the stairs to the second floor. |
+| lift {Br.} = elevator {Am.} | /lɪft/ | آسانسور | The lift is out of order. |
+| balcony (n.) | /ˈbælkəni/ | بالکن | We have breakfast on the balcony. |
+| modern / quiet (adj.) | /ˈmɒdərn/, /ˈkwaɪət/ | مدرن / آرام | It's a modern, quiet flat. |
+| village (n.) | /ˈvɪlɪdʒ/ | روستا | They moved to a village. |
+| view (n.) | /vjuː/ | منظره | There's a great view from the balcony. |
+| living room / dining room / study | /ˈlɪvɪŋ/, /ˈdaɪnɪŋ/, /ˈstʌdi/ | اتاق نشیمن / غذاخوری / مطالعه | The dining room is next to the kitchen. |
+| utility room | /juːˈtɪləti ruːm/ | اتاق لباسشویی (و تأسیسات) | The washing machine is in the utility room. |
+| upstairs ≠ downstairs | /ˌʌpˈsterz/ ≠ /ˌdaʊnˈsterz/ | طبقهٔ بالا ≠ طبقهٔ پایین | The bedrooms are upstairs. |
+| good-sized (adj.) | /ˌɡʊd ˈsaɪzd/ | با اندازهٔ مناسب، نسبتاً بزرگ | It has a good-sized kitchen. |
+| garage (n.) | /ˈɡærɑːʒ/ | گاراژ، پارکینگ | The car is in the garage. |
+| further (adv.) = more | /ˈfɜːrðər/ | بیشتر، اضافی | For further information, call us. |
+| outside ≠ inside | /ˌaʊtˈsaɪd/ ≠ /ˌɪnˈsaɪd/ | بیرون ≠ داخل | The children are playing outside. |
+
+### آشپزخانه — Voc 39 (A)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| shelf – shelves (n.) | /ʃelf/ – /ʃelvz/ | قفسه — قفسه‌ها | Put the cups on the shelf. |
+| tap {Br.} = faucet {Am.} | /tæp/ | شیر آب | Turn off the tap. |
+| turn on ≠ turn off | /tɜːrn ɒn/ | باز کردن (روشن) ≠ بستن (خاموش) | Turn on the tap. |
+| pot (n.) | /pɒt/ | قابلمه | Cook the rice in a big pot. |
+| saucepan (n.) | /ˈsɔːspən/ | قابلمهٔ دسته‌دار (کوچک) | Heat the milk in a saucepan. |
+| frying pan | /ˈfraɪɪŋ pæn/ | ماهیتابه | Fry the eggs in a frying pan. |
+| microwave (n.) | /ˈmaɪkrəweɪv/ | مایکروویو | Heat it in the microwave. |
+| sink (n.) | /sɪŋk/ | سینک ظرفشویی | The dishes are in the sink. |
+| saucer (n.) | /ˈsɔːsər/ | نعلبکی | A cup and saucer. |
+| hob (n.) {Br.} | /hɒb/ | صفحهٔ اجاق (گاز) | Put the pan on the hob. |
+| oven (n.) | /ˈʌvn/ | فر | Bake the cake in the oven. |
+| cooker (n.) {Br.} = stove {Am.} | /ˈkʊkər/ | اجاق گاز (فر + صفحهٔ اجاق) | We bought a new cooker. |
+| fridge (n.) | /frɪdʒ/ | یخچال | Put the milk in the fridge. |
+| washing machine | /ˈwɒʃɪŋ məˌʃiːn/ | ماشین لباسشویی | The washing machine is broken. |
+| dishwasher (n.) | /ˈdɪʃwɒʃər/ | ماشین ظرفشویی | Put the plates in the dishwasher. |
+| cupboard (n.) | /ˈkʌbərd/ | کمد، کابینت ظروف | The glasses are in the cupboard. |
+| rubbish bin | /ˈrʌbɪʃ bɪn/ | سطل آشغال | The rubbish bin is full. |
+| full ≠ empty (adj.) | /fʊl/ ≠ /ˈempti/ | پر ≠ خالی | The fridge is empty. |
+
+**تلفظ:** cupboard را /ˈkʌbərd/ بخوان (حرف p خوانده نمی‌شود).
+
+### کارهای خانه — Voc 39 (B)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| housework (n.) (U) | /ˈhaʊswɜːrk/ | کار خانه | I do the housework on Fridays. |
+| do the shopping | /duː ðə ˈʃɒpɪŋ/ | خرید (روزمره) کردن | Who does the shopping in your house? |
+| put the shopping away | /pʊt … əˈweɪ/ | خریدها را سر جایشان گذاشتن | Help me put the shopping away. |
+| take the washing out | /ˈwɒʃɪŋ/ | لباس‌ها را (از ماشین) بیرون آوردن | Can you take the washing out? |
+| empty the bin | /ˈempti ðə bɪn/ | سطل آشغال را خالی کردن | It's your turn to empty the bin. |
+| do the ironing | /ˈaɪərnɪŋ/ {Am.}, /ˈaɪənɪŋ/ {Br.} | اتو کردن | I hate doing the ironing. |
+| do the washing-up {Br.} = do the dishes | /ˌwɒʃɪŋ ˈʌp/ | ظرف شستن | I'll do the washing-up after dinner. |
+
+**نکته:** housework غیرقابل‌شمارش است: "a lot of housework" (نه "houseworks"). — iron در این واژه‌ها r ندارد: /ˈaɪən/ (بریتانیایی).
+
+### اتاق خواب و حمام — Voc 40 (A)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| international (adj.) | /ˌɪntərˈnæʃnəl/ | بین‌المللی | It's an international student hostel. |
+| newly (adv.) | /ˈnjuːli/ | به‌تازگی | The room is newly painted. |
+| furnished (adj.) | /ˈfɜːrnɪʃt/ | مبله | It's a furnished flat. |
+| include ≠ exclude (v.) | /ɪnˈkluːd/ ≠ /ɪkˈskluːd/ | شامل شدن ≠ شامل نشدن | The rent includes bills. |
+| provide (v.) | /prəˈvaɪd/ | فراهم کردن | We provide sheets and towels. |
+| single bed / double bed | /ˈsɪŋɡl/, /ˈdʌbl/ | تخت یک‌نفره / دونفره | The room has a single bed. |
+| bedside table | /ˈbedsaɪd ˈteɪbl/ | پاتختی | My phone is on the bedside table. |
+| chest of drawers | /tʃest əv drɔːrz/ | دراور (کمد کشودار) | Put your T-shirts in the chest of drawers. |
+| wardrobe (n.) | /ˈwɔːrdroʊb/ | کمد لباس | Hang your coat in the wardrobe. |
+| bath (n.) | /bɑːθ/ | وان | There's a bath and a shower. |
+| shower (n.) | /ˈʃaʊər/ | دوش | The shower is very hot. |
+| washbasin (n.) | /ˈwɒʃbeɪsn/ | روشویی | Wash your hands in the washbasin. |
+| mirror (n.) | /ˈmɪrər/ | آینه | Look in the mirror. |
+| toilet (n.) | /ˈtɔɪlət/ | توالت، دستشویی (فرنگی) | Where's the toilet? |
+| bidet (n.) | /bɪˈdeɪ/ | بیده (کاسهٔ شست‌وشوی کنار توالت) | The bathroom has a bidet. |
+| blanket (n.) | /ˈblæŋkɪt/ | پتو | It's cold — I need another blanket. |
+| sheet (n.) | /ʃiːt/ | ملحفه | Change the sheets every week. |
+| towel (n.) | /ˈtaʊəl/ | حوله | Can I have a clean towel? |
+
+### در حمام — Voc 40 (B)
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| have a wash | /hæv ə wɒʃ/ | شستن (دست و صورت) | I had a quick wash. |
+| have / take a shower | /ˈʃaʊər/ | دوش گرفتن | I take a shower every morning. |
+| have / take a bath | /bɑːθ/ | حمام (در وان) کردن | I have a bath on Sunday evenings. |
+| soap (n.) | /soʊp/ | صابون | Wash your hands with soap. |
+| toothpaste / toothbrush | /ˈtuːθpeɪst/, /ˈtuːθbrʌʃ/ | خمیردندان / مسواک | I forgot my toothbrush. |
+| shampoo (n.) | /ʃæmˈpuː/ | شامپو | This shampoo smells nice. |
+| have a shave | /ʃeɪv/ | ریش تراشیدن | He has a shave every morning. |
+| razor / electric razor | /ˈreɪzər/ | تیغ ریش‌تراشی / ریش‌تراش برقی | I use an electric razor. |
+| do your hair | /duː jɔːr her/ | موهایت را درست کردن | She's doing her hair. |
+| brush / comb (n./v.) | /brʌʃ/, /koʊm/ | برس / شانه (زدن) | Comb your hair. |
+| put on ≠ take off make-up | /ˈmeɪk ʌp/ | آرایش کردن ≠ آرایش را پاک کردن | She takes off her make-up before bed. |
+| tissue (n.) | /ˈtɪʃuː/ | دستمال کاغذی | Have you got a tissue? |
+| put on = wear (perfume) | /ˈpɜːrfjuːm/ | (عطر) زدن | She always wears perfume. |
+
+**تلفظ:** comb را /koʊm/ بخوان (b آخر خوانده نمی‌شود).
+
+### اتاق نشیمن — Voc 41
+
+| English | تلفظ | معنی فارسی | مثال |
+| --- | --- | --- | --- |
+| living room | /ˈlɪvɪŋ ruːm/ | اتاق نشیمن، پذیرایی | We watch TV in the living room. |
+| light (n.) | /laɪt/ | چراغ، لامپ | Turn on the light. |
+| ceiling (n.) | /ˈsiːlɪŋ/ | سقف | The ceiling is very high. |
+| curtain (n.) | /ˈkɜːrtn/ | پرده | Close the curtains. |
+| bookshelf – bookshelves | /ˈbʊkʃelf/ | قفسهٔ کتاب، کتاب‌خانه | The bookshelves are full. |
+| radiator (n.) | /ˈreɪdieɪtər/ | رادیاتور (شوفاژ) | The radiator is cold. |
+| cushion (n.) | /ˈkʊʃn/ | کوسن | Put a cushion behind your back. |
+| lamp (n.) | /læmp/ | آباژور، چراغ (رومیزی) | There's a lamp next to the sofa. |
+| armchair (n.) | /ˈɑːrmtʃer/ | مبل دسته‌دار (تک‌نفره) | He's sitting in the armchair. |
+| coffee table | /ˈkɒfi ˈteɪbl/ | میز عسلی (جلوی مبل) | The cups are on the coffee table. |
+| fireplace (n.) | /ˈfaɪərpleɪs/ | شومینه | We sat by the fireplace. |
+| floor (n.) | /flɔːr/ | کف، زمین | The magazines are on the floor. |
+| rug (n.) | /rʌɡ/ | قالیچه، فرش کوچک | There's a rug in front of the fire. |
+| carpet (n.) | /ˈkɑːrpɪt/ | فرش، موکت | The carpet is new. |
+| furniture (n.) (U) — a piece of furniture | /ˈfɜːrnɪtʃər/ | اسباب و اثاثیه — یک تکه اثاثیه | We need some new furniture. |
+
+**نکته آیلتس (Part 1 — Home):** "I live in a good-sized flat on the second floor of a modern block. The living room is my favourite room: it has a big window with a great view, a comfortable armchair and lots of bookshelves."
