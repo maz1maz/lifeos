@@ -143,9 +143,39 @@ const COLORS = ['#22d3ee', '#a78bfa', '#fbbf24', '#34d399', '#f472b6', '#60a5fa'
 const usd = (n) => `$${fa(Math.round(Math.abs(Number(n) || 0)))}` // whole dollars
 const signedUsd = (n) => usd(n) // colour (pos/neg) carries the sign
 const NO_BET = { items: [], stats: {}, suggestedStart: 0, suggestedStartDate: null }
+// The money fields of a bet day, for the add form and the edit window. `row` holds the stored amounts (dollars, or rial for
+// «بت ریالی»). The rial ledger can be typed in rial or toman: switching the unit converts the prefilled amounts, while a
+// number already typed stays as typed; `betBody` turns everything back into the stored unit.
+const BET_FIELDS = [['start', 'مبلغی که داشتم'], ['balance', 'موجودی پایان روز'], ['deposit', 'واریز'], ['withdraw', 'برداشت']]
+export function BetFields({ cur, row = {}, startHint = '' }) {
+  const rial = cur === 'IRR'
+  const [unit, setUnit] = useState(() => { try { return localStorage.getItem('lifeos-bet-unit') || UNIT } catch { return UNIT } })
+  const pick = (u) => { setUnit(u); try { localStorage.setItem('lifeos-bet-unit', u) } catch {} }
+  const [typed, setTyped] = useState({})
+  const k = rial && unit === 'toman' ? 10 : 1, u = rial ? (k === 10 ? 'تومان' : 'ریال') : '$'
+  const val = (name) => typed[name] ?? (row[name] == null || row[name] === '' ? '' : (Number(row[name]) / k).toLocaleString('en-US', { maximumFractionDigits: 2 }))
+  const bal = Number(String(val('balance')).replace(/,/g, '')) * k
+  const field = ([name, label]) => (
+    <label key={name} className="fn-field">{label} ({u})
+      <input name={name} required={name === 'balance'} inputMode="decimal" value={val(name)} onChange={(e) => { const v = e.target.value; setTyped((t) => ({ ...t, [name]: v })) }} placeholder={name === 'start' ? startHint : name === 'balance' ? '' : '۰'} />
+    </label>
+  )
+  return (
+    <>
+      {rial ? <div className="fn-bet-unit"><span>واحد مبلغ‌ها</span><span className="fn-unit" role="radiogroup" aria-label="واحد مبلغ‌ها">{[['toman', 'تومان'], ['rial', 'ریال']].map(([key, l]) => <button key={key} type="button" role="radio" aria-checked={unit === key} className={unit === key ? 'on' : ''} onClick={() => pick(key)}>{l}</button>)}</span><input type="hidden" name="unit" value={unit} /></div> : null}
+      <div>{BET_FIELDS.slice(0, 2).map(field)}</div>
+      <div>{BET_FIELDS.slice(2).map(field)}</div>
+      {rial && bal > 0 ? <p className="fn-bet-echo">موجودی: {fa(bal / 10)} تومان = {fa(bal)} ریال</p> : null}
+    </>
+  )
+}
+export const betBody = (f) => {
+  const k = f.get('unit') === 'toman' ? 10 : 1, n = (name) => Math.round(Number(f.get(name) || 0) * k * 100) / 100
+  return { date: f.get('date'), start: f.get('start') === '' ? undefined : n('start'), deposit: n('deposit'), withdraw: n('withdraw'), balance: n('balance'), note: f.get('note') }
+}
 // One bet ledger (one row per day). cur = 'USD' («بت دلاری») or 'IRR' («بت ریالی»): the same section over two separate ledgers.
 function BetSection({ cur, data, range, rateOn, onSubmit, onEdit, send }) {
-  const rial = cur === 'IRR', name = rial ? 'بت ریالی' : 'بت دلاری', u = rial ? 'ریال' : '$'
+  const rial = cur === 'IRR', name = rial ? 'بت ریالی' : 'بت دلاری'
   const money = rial ? (n) => amt(Math.abs(Number(n) || 0)) : usd, total = rial ? (n) => short(Math.abs(Number(n) || 0)) : signedUsd
   const st = data.stats || {}, items = (data.items || []).filter((d) => d.date >= range.from && d.date <= range.to)
   const max = Math.max(1, ...items.map((d) => Math.abs(d.result || 0)))
@@ -154,15 +184,8 @@ function BetSection({ cur, data, range, rateOn, onSubmit, onEdit, send }) {
       <div className="fn-head"><h2>{name}</h2><Drawer label="روز" title={`روز ${name}`}>
         <form className="fn-form" onSubmit={(e) => onSubmit(e, cur)} key={data.suggestedStartDate || 'bet-form'}>
           <JalaliDateInput name="date" defaultValue={isoToday()} />
-          <div>
-            {/* the very first day has no «داشتم» yet: left empty, the server takes it as the baseline instead of a win */}
-            <input name="start" inputMode="decimal" defaultValue={data.suggestedStartDate ? data.suggestedStart || 0 : ''} placeholder={`مبلغی که داشتم (${u})`} />
-            <input name="balance" required inputMode="decimal" placeholder={`موجودی پایان روز (${u})`} />
-          </div>
-          <div>
-            <input name="deposit" inputMode="decimal" placeholder={`واریز (${u})`} />
-            <input name="withdraw" inputMode="decimal" placeholder={`برداشت (${u})`} />
-          </div>
+          {/* the very first day has no «داشتم» yet: left empty, the server takes it as the baseline instead of a win */}
+          <BetFields cur={cur} row={data.suggestedStartDate ? { start: data.suggestedStart || 0 } : {}} startHint="خالی = روز شروع" />
           <input name="note" placeholder="یادداشت" />
           <button className="fn-save">ثبت روز</button>
         </form>
@@ -791,10 +814,7 @@ export function FinanceReact({ Nav }) {
 
   const submitBet = (e, cur) => {
     e.preventDefault()
-    const f = new FormData(e.currentTarget)
-    const body = { date: f.get('date'), deposit: Number(f.get('deposit') || 0), withdraw: Number(f.get('withdraw') || 0), balance: Number(f.get('balance')), note: f.get('note') }
-    const start = f.get('start')
-    if (start !== '') body.start = Number(start)
+    const body = betBody(new FormData(e.currentTarget))
     if (cur === 'IRR') body.currency = 'IRR'
     if (rates.price_dollar_rl) body.usdRate = rates.price_dollar_rl
     send('/api/bet', body, cur === 'IRR' ? 'روز بت ریالی ثبت شد.' : 'روز بت دلاری ثبت شد.')
@@ -1320,7 +1340,7 @@ export function FinanceReact({ Nav }) {
               : editing.type === 'poker'
               ? { date: f.get('date'), buyIn: Number(f.get('buyIn')), cashOut: Number(f.get('cashOut')), location: f.get('location'), note: f.get('note') }
               : editing.type === 'bet'
-              ? { date: f.get('date'), start: Number(f.get('start') || 0), deposit: Number(f.get('deposit') || 0), withdraw: Number(f.get('withdraw') || 0), balance: Number(f.get('balance')), note: f.get('note') }
+              ? { ...betBody(f), start: betBody(f).start ?? 0 }
               : { title: f.get('title'), amount: Number(f.get('amount')), category: f.get('category'), kind: f.get('kind'), account: f.get('account'), date: f.get('date'), tags: f.get('tags') }
             const path = editing.type === 'debt' ? 'debts' : editing.type === 'account' ? 'accounts' : editing.type === 'poker' ? 'poker' : editing.type === 'bet' ? 'bet' : 'transactions'
             send(`/api/${path}/${editing.item.id}`, body, 'ذخیره شد.', 'PATCH')
@@ -1363,14 +1383,7 @@ export function FinanceReact({ Nav }) {
             ) : editing.type === 'bet' ? (
               <>
                 <JalaliDateInput name="date" required defaultValue={editing.item.date} />
-                <div>
-                  <input name="start" inputMode="decimal" defaultValue={editing.item.start} placeholder="مبلغی که داشتم" />
-                  <input name="balance" required inputMode="decimal" defaultValue={editing.item.balance} placeholder="موجودی" />
-                </div>
-                <div>
-                  <input name="deposit" inputMode="decimal" defaultValue={editing.item.deposit} placeholder="واریز" />
-                  <input name="withdraw" inputMode="decimal" defaultValue={editing.item.withdraw} placeholder="برداشت" />
-                </div>
+                <BetFields cur={editing.item.currency} row={editing.item} />
                 <input name="note" defaultValue={editing.item.note} placeholder="یادداشت" />
               </>
             ) : (
